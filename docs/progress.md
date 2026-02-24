@@ -44,7 +44,8 @@ what still needs work, and the suggested order for the next steps.
 - [x] `tasks/examples/` — YAML task files with assertion-based unit tests
 - [x] `experiments/run_experiment.py` — wired demo runner (requires `OPENAI_API_KEY`)
 - [x] **`experiments/eval.py`** — evaluation harness with 4 baselines (single, fixed, random, han)
-- [x] **54 unit tests** across all modules (+ eval harness tests)
+- [x] **`experiments/plot_traces.py`** — NDJSON trajectory + eval-summary viewer (`make show-logs`)
+- [x] **82 unit tests** across all modules, all passing
 
 ---
 
@@ -73,7 +74,7 @@ what still needs work, and the suggested order for the next steps.
 - [ ] **Sentence embedding** (`han/tools/embedder.py`): swap bag-of-words for a real sentence encoder (e.g., `sentence-transformers`) for reliable redundancy scoring
 - [ ] **Wire redundancy into reward**: compute `mean_pairwise_similarity` over parallel branch outputs and pass it to `compute_reward()`
 - [ ] **Telemetry enrichment**: log `novelty_est`, `redundancy`, `entropy` per step for post-hoc analysis
-- [ ] **Visualisation script** (`experiments/plot_traces.py`): plot routing graph + reward over episodes from NDJSON logs
+- [x] **Visualisation script** (`experiments/plot_traces.py`): step-by-step trajectory viewer + eval summary table from NDJSON logs (`make show-logs`)
 
 ### Milestone 4 — Structural evolution
 *Goal: smaller, better graphs via motif library.*
@@ -144,7 +145,8 @@ Results are saved to `logs/eval_summary_<run_id>.json` after each run.
 | `han/policies/router` | `tests/test_router.py` | 5 |
 | `han/policies/scheduler` | `tests/test_scheduler.py` | 4 |
 | `han/core/episode` | `tests/test_episode.py` | 4 |
-| `experiments/eval` | `tests/test_eval.py` | 14 |
-| **Total** | | **68** |
+| `experiments/eval` | `tests/test_eval.py` | 15 |
+| `experiments/plot_traces` | `tests/test_plot_traces.py` | 13 |
+| **Total** | | **82** |
 
 Run all tests: `make test` or `pytest -q`.
