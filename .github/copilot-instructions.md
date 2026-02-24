@@ -39,7 +39,7 @@ make lint           # ruff han
 make test           # pytest -q
 
 # Run the demo experiment
-make run-demo       # python experiments/run_experiment.py --config configs/env.yaml
+make run-demo       # python experiments/run_experiment.py
 ```
 
 ## Technology Stack
