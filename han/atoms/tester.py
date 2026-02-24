@@ -38,7 +38,6 @@ class TesterTool:
             return TestResult(error="No tests provided")
 
         # Build a test script
-        test_body = "\n".join(f"    {t}" for t in tests)
         script = textwrap.dedent(f"""\
             {code}
 

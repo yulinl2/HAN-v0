@@ -3,6 +3,8 @@ import time
 from dataclasses import dataclass, field
 from typing import List, Optional
 
+import openai
+
 
 @dataclass
 class NodeOutput:
@@ -29,7 +31,6 @@ class Atom:
 
     def _call_llm(self, user_message: str, max_tokens: int = 256) -> NodeOutput:
         """Call OpenAI API. Override for mocking in tests."""
-        import openai, time
         client = openai.OpenAI()
         t0 = time.time()
         response = client.chat.completions.create(

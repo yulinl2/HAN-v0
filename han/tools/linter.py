@@ -30,6 +30,7 @@ def lint_code(code: str) -> LintResult:
         return result
 
     # Try ruff for style warnings
+    tmp_path = None
     try:
         with tempfile.NamedTemporaryFile(suffix=".py", mode="w", delete=False) as f:
             f.write(code)
@@ -45,9 +46,10 @@ def lint_code(code: str) -> LintResult:
     except Exception:
         pass
     finally:
-        try:
-            os.unlink(tmp_path)
-        except Exception:
-            pass
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except Exception:
+                pass
 
     return result
