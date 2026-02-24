@@ -1,10 +1,9 @@
 from __future__ import annotations
 import copy
-from typing import List, Optional
+from typing import List
 
 from han.core.graph import AtomGraph
 from han.evolution.selection import select_top_k
-from han.evolution.mutations import clone_branch, prune_node
 
 
 class Population:

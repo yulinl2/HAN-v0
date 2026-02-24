@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import List, Optional, Tuple
+from typing import Optional, Tuple
 
 
 class SchedulerPolicy:
@@ -26,7 +26,6 @@ class SchedulerPolicy:
         
         Returns (next_node, stop_flag).
         """
-        step = state.get("step", 0)
         pass_rate = state.get("pass_rate", 0.0)
         budget_left = state.get("budget_left", self.max_steps)
 

@@ -1,0 +1,12 @@
+router:
+  type: linucb
+  alpha: 0.2
+  max_fanout: 2
+
+scheduler:
+  type: heuristic
+  early_stop_threshold: 1.0
+
+editor:
+  type: random
+  episode_interval: 50

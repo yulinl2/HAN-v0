@@ -1,9 +1,7 @@
 from __future__ import annotations
-import ast
+import json
 import subprocess
 import sys
-import tempfile
-import textwrap
 from dataclasses import dataclass, field
 from typing import List
 
@@ -37,24 +35,25 @@ class TesterTool:
         if not tests:
             return TestResult(error="No tests provided")
 
-        # Build a test script
-        script = textwrap.dedent(f"""\
-            {code}
-
-            def _run_tests():
-                results = []
-                tests = {tests!r}
-                for t in tests:
-                    try:
-                        exec(compile(t, '<test>', 'exec'), globals())
-                        results.append(('pass', t, ''))
-                    except Exception as e:
-                        results.append(('fail', t, str(e)))
-                return results
-
-            import json
-            print(json.dumps(_run_tests()))
-        """)
+        # Build the test runner script without extra indentation
+        tests_repr = repr(tests)
+        script = (
+            code
+            + "\n\n"
+            + "def _run_tests():\n"
+            + "    results = []\n"
+            + f"    _tests = {tests_repr}\n"
+            + "    for _t in _tests:\n"
+            + "        try:\n"
+            + "            exec(compile(_t, '<test>', 'exec'), globals())\n"
+            + "            results.append(('pass', _t, ''))\n"
+            + "        except Exception as _e:\n"
+            + "            results.append(('fail', _t, str(_e)))\n"
+            + "    return results\n"
+            + "\n"
+            + "import json as _json\n"
+            + "print(_json.dumps(_run_tests()))\n"
+        )
 
         try:
             proc = subprocess.run(
@@ -71,7 +70,6 @@ class TesterTool:
         if proc.returncode != 0:
             return TestResult(error=proc.stderr[:500])
 
-        import json
         try:
             results = json.loads(proc.stdout.strip())
         except Exception:

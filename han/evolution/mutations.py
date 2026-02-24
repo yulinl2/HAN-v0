@@ -1,7 +1,5 @@
 from __future__ import annotations
 import copy
-import random
-from typing import List
 
 from han.core.graph import AtomGraph
 

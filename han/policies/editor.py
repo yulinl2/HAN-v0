@@ -1,6 +1,6 @@
 from __future__ import annotations
 import random
-from typing import List, Tuple
+from typing import List
 
 from han.core.graph import AtomGraph
 

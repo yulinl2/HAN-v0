@@ -1,0 +1,10 @@
+curriculum:
+  - name: single_function
+    description: Simple single-function synthesis tasks
+    max_spec_noise: 0.0
+  - name: noisy_spec
+    description: Function synthesis with noisy specifications
+    max_spec_noise: 0.3
+
+episodes_per_task: 10
+validation_fraction: 0.2

@@ -6,6 +6,7 @@ from han.core.graph import AtomGraph
 from han.core.messages import make_message
 from han.core.reward import compute_reward
 from han.core.telemetry import Telemetry
+from han.tools.utils import extract_python_code
 
 
 class Episode:
@@ -48,6 +49,7 @@ class Episode:
         tokens_used = 0
         steps_run = 0
         final_code = ""
+        pass_rate = 0.0
 
         for step in range(1, self.config.budget.max_steps + 1):
             next_node, stop_flag = self.scheduler(self.graph, inbox, step)
@@ -63,12 +65,30 @@ class Episode:
                 continue
 
             messages = inbox.pop(next_node, [])
-            output = atom(messages, step=step)
+            output = atom(messages, step=step)  # returns AtomOutput
 
             # Track tokens and final code
-            tokens_used += getattr(output, "cost_est", 0)
+            tokens_used += output.cost_est
             if next_node == "Coder":
-                final_code = output.summary
+                final_code = extract_python_code(output.summary)
+
+                # Run tester immediately after Coder produces code
+                tester = self.atoms.get("Tester")
+                if tester and final_code and tests:
+                    test_result = tester.run(final_code, tests)
+                    pass_rate = test_result.pass_rate
+                    # Feed failing traces back to Critic
+                    if not test_result.all_passed and "Critic" in self.atoms:
+                        fail_info = "\n".join(test_result.fail_traces[:5])
+                        critic_msg = make_message(
+                            from_node="Tester",
+                            to_node="Critic",
+                            intent="critique",
+                            summary=f"Code:\n{final_code}\n\nFailing tests:\n{fail_info}",
+                            episode_id=episode_id,
+                            step=step,
+                        )
+                        inbox.setdefault("Critic", []).append(critic_msg)
 
             # Log telemetry
             if self.telemetry:
@@ -78,11 +98,14 @@ class Episode:
                     "intent": output.intent,
                     "cost_est": output.cost_est,
                     "certainty": output.certainty,
+                    "pass_rate": pass_rate,
                 })
 
             # Route output to target nodes
             targets = self.router(self.graph, output)
             for target in targets:
+                if target == next_node:
+                    continue  # avoid self-loops
                 msg = make_message(
                     from_node=next_node,
                     to_node=target,
@@ -101,20 +124,9 @@ class Episode:
 
             steps_run = step
 
-        # Run tester on final code
-        pass_rate = 0.0
-        tester = self.atoms.get("Tester")
-        if tester and final_code:
-            tester_msg = make_message(
-                from_node="__env__",
-                to_node="Tester",
-                intent="code",
-                summary=final_code,
-                episode_id=episode_id,
-                step=steps_run,
-            )
-            tester_output = tester([tester_msg], tests=tests, step=steps_run)
-            pass_rate = getattr(tester_output, "certainty", 0.0)
+            # Early stop if all tests pass
+            if pass_rate >= 1.0:
+                break
 
         reward = compute_reward(
             pass_rate=pass_rate,
