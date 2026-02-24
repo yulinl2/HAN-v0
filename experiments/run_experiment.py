@@ -8,7 +8,6 @@ Requires OPENAI_API_KEY to be set in the environment.
 """
 from __future__ import annotations
 import argparse
-import sys
 import uuid
 
 from han.atoms.coder import CoderAtom
