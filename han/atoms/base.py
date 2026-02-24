@@ -48,11 +48,15 @@ class Atom:
         self.model = model
         self.system_prompt = system_prompt
         self.kwargs = kwargs
+        # Lazily initialized OpenAI client, reused across LLM calls
+        self._client = None
 
     def _call_llm(self, user_message: str, max_tokens: int = 256) -> NodeOutput:
         """Call OpenAI API. Import openai lazily so the module can be imported without the key."""
-        import openai
-        client = openai.OpenAI()
+        if self._client is None:
+            import openai
+            self._client = openai.OpenAI()
+        client = self._client
         t0 = time.time()
         response = client.chat.completions.create(
             model=self.model,
