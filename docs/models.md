@@ -101,7 +101,7 @@ atoms = {
 
 ### 2.4 Running without an API key (mocked atoms)
 
-All tests and the evaluation harness work with `MockAtom` — a stub that returns canned outputs without hitting any API. See `tests/conftest.py` or `tests/test_episode.py` for the pattern:
+All tests and the evaluation harness work with `MockAtom` — a stub that returns canned outputs without hitting any API. See `tests/test_episode.py` for the pattern:
 
 ```python
 class MockAtom:
