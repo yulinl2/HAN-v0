@@ -58,6 +58,18 @@ class RouterPolicy:
         selected = [e for _, _, e in scored[:max_fanout]]
         return selected
 
+    def __call__(self, graph, output) -> List[str]:
+        """Callable interface matching Episode.run() invocation.
+
+        Routes output to successor nodes using UCB-scored active edges.
+        Returns a list of target node names.
+        """
+        state = {"last_node": output.from_node}
+        selected_edges = self.select_edges(state, max_fanout=2)
+        # Filter to edges actually active in the graph
+        active = set(graph.active_edges)
+        return [v for u, v in selected_edges if (u, v) in active]
+
     def update(self, edges: List[Tuple[str, str]], reward: float):
         """Update bandit statistics after observing reward."""
         for edge in edges:

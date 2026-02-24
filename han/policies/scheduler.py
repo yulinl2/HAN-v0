@@ -51,6 +51,11 @@ class SchedulerPolicy:
         next_node = min(active.keys(), key=priority)
         return next_node, False
 
+    def __call__(self, graph, inbox: dict, step: int) -> Tuple[Optional[str], bool]:
+        """Callable interface matching Episode.run() invocation."""
+        state = {"step": step, "budget_left": self.max_steps - step}
+        return self.select(inbox, state)
+
     def update(self, reward: float, steps_taken: int, pass_rate: float):
         """Simple feedback update: adjust stop bias based on outcome."""
         # If high reward with few steps, lower stop threshold slightly
