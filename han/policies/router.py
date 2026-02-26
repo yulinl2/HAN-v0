@@ -15,7 +15,7 @@ class RouterPolicy:
         self.candidate_edges = candidate_edges
         self.alpha = alpha  # exploration coefficient
         self.n_actions = len(candidate_edges)
-        # For simplicity, use counts + sum-of-rewards per action (Thompson-like)
+        # UCB1 arm statistics: counts and cumulative rewards per candidate edge
         self._counts = [0] * self.n_actions
         self._rewards = [0.0] * self.n_actions
 

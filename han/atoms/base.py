@@ -52,20 +52,28 @@ class Atom:
         self._client = None
 
     def _call_llm(self, user_message: str, max_tokens: int = 256) -> NodeOutput:
-        """Call OpenAI API. Import openai lazily so the module can be imported without the key."""
+        """Call OpenAI API. Import openai lazily so the module can be imported without the key.
+
+        Raises RuntimeError wrapping the original OpenAI exception on API errors
+        (rate limits, authentication failures, network errors, etc.) so callers
+        can catch a single exception type without depending on the openai package.
+        """
+        import openai
         if self._client is None:
-            import openai
             self._client = openai.OpenAI()
         client = self._client
         t0 = time.time()
-        response = client.chat.completions.create(
-            model=self.model,
-            messages=[
-                {"role": "system", "content": self.system_prompt},
-                {"role": "user", "content": user_message},
-            ],
-            max_tokens=max_tokens,
-        )
+        try:
+            response = client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": self.system_prompt},
+                    {"role": "user", "content": user_message},
+                ],
+                max_tokens=max_tokens,
+            )
+        except openai.OpenAIError as exc:
+            raise RuntimeError(f"OpenAI API error ({self.role}): {exc}") from exc
         wall_ms = (time.time() - t0) * 1000
         choice = response.choices[0]
         return NodeOutput(

@@ -152,6 +152,14 @@ def run_episodes(
     """
     Run *n_episodes* episodes (cycling over *tasks*) with the given router.
 
+    The *router* instance is shared across all episodes in this call so that
+    LinUCB statistics accumulate over the run (i.e. the router can learn within
+    the evaluation).  A single ``AtomGraph`` instance built from ``DEFAULT_EDGES``
+    is also reused across episodes — the router's ``candidate_edges`` are
+    initialised from the same edge list, so they stay in sync.  If you need an
+    independent fresh router per episode, pass a new router instance for each
+    call to this function.
+
     Returns a list of result dicts, one per episode.
     """
     atoms = _make_atoms()

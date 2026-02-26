@@ -1,3 +1,7 @@
+# Placeholder curriculum configuration.
+# These fields (max_spec_noise, episodes_per_task, validation_fraction) are not
+# yet read by any runtime code.  They document the intended curriculum structure
+# for the task generator (tasks/generators/) planned in Milestone 1.
 curriculum:
   - name: single_function
     description: Simple single-function synthesis tasks

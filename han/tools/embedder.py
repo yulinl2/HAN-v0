@@ -32,7 +32,12 @@ def cosine_similarity(a: str, b: str) -> float:
 
 
 def mean_pairwise_similarity(texts: List[str]) -> float:
-    """Mean cosine similarity among all pairs (as a redundancy score)."""
+    """Mean cosine similarity among all pairs (as a redundancy score).
+
+    Complexity: O(n²) in the number of texts.  This is acceptable for the
+    small parallel branches produced per episode (typically ≤ 5 atom outputs),
+    but should not be called with large lists in hot loops.
+    """
     if len(texts) < 2:
         return 0.0
     sims = []

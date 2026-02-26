@@ -5,8 +5,8 @@ import re
 
 def extract_python_code(text: str) -> str:
     """Extract Python code from a text that may contain markdown code blocks."""
-    # Try ```python ... ``` block
-    match = re.search(r"```(?:python)?\s*\n(.*?)```", text, re.DOTALL)
+    # Try ```python ... ``` block (any whitespace after opening fence is allowed)
+    match = re.search(r"```(?:python)?\s*(.*?)```", text, re.DOTALL)
     if match:
         return match.group(1).strip()
     # Try ``` ... ``` block

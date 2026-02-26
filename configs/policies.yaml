@@ -1,3 +1,8 @@
+# Policy hyperparameters.
+# These values are NOT yet read at runtime — router, scheduler, and editor are
+# instantiated with equivalent hardcoded defaults in the application code.
+# When a PoliciesConfig dataclass is added to han/core/config.py, wire this
+# file through load_config() so experiments can be tuned via YAML alone.
 router:
   type: linucb
   alpha: 0.2

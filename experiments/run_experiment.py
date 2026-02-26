@@ -40,7 +40,11 @@ DEMO_TASK = {
 def build_atoms(atoms_cfg: dict) -> dict:
     planner_cfg = atoms_cfg.get("planner", {})
     coder_cfg = atoms_cfg.get("coder", {})
+    critic_cfg = atoms_cfg.get("critic", {})
+    retriever_cfg = atoms_cfg.get("retriever", {})
     from han.atoms.planner import _DEFAULT_PROMPT as _PLANNER_PROMPT
+    from han.atoms.critic import _DEFAULT_PROMPT as _CRITIC_PROMPT
+    from han.atoms.retriever import _DEFAULT_PROMPT as _RETRIEVER_PROMPT
     return {
         "Planner": PlannerAtom(
             model=planner_cfg.get("model", "gpt-4o-mini"),
@@ -49,8 +53,14 @@ def build_atoms(atoms_cfg: dict) -> dict:
         "Coder": CoderAtom(
             model=coder_cfg.get("model", "gpt-4o-mini"),
         ),
-        "Critic": CriticAtom(),
-        "Retriever": RetrieverAtom(),
+        "Critic": CriticAtom(
+            model=critic_cfg.get("model", "gpt-4o-mini"),
+            system_prompt=critic_cfg.get("system_prompt", _CRITIC_PROMPT),
+        ),
+        "Retriever": RetrieverAtom(
+            model=retriever_cfg.get("model", "gpt-4o-mini"),
+            system_prompt=retriever_cfg.get("system_prompt", _RETRIEVER_PROMPT),
+        ),
         "Tester": TesterTool(),
     }
 

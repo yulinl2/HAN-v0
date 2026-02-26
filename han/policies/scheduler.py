@@ -29,8 +29,11 @@ class SchedulerPolicy:
         pass_rate = state.get("pass_rate", 0.0)
         budget_left = state.get("budget_left", self.max_steps)
 
-        # Early stop if all tests pass
-        if pass_rate >= self.early_stop_threshold:
+        # Early stop if tests pass well enough.
+        # _stop_bias shifts the threshold: negative bias → stop earlier (rewarded
+        # fast solutions); positive bias → stop later (recover from bad episodes).
+        effective_threshold = max(0.0, min(1.0, self.early_stop_threshold + self._stop_bias))
+        if pass_rate >= effective_threshold:
             return None, True
 
         # Early stop if no budget

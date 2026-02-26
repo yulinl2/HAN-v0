@@ -65,7 +65,22 @@ class Episode:
                 continue
 
             messages = inbox.pop(next_node, [])
-            output = atom(messages, step=step)  # returns AtomOutput
+            try:
+                output = atom(messages, step=step)  # returns AtomOutput
+            except Exception as exc:
+                # Log the failure and abort the episode gracefully rather than
+                # letting the exception crash the outer training loop.
+                # `break` exits to the post-loop finalization block, which
+                # computes reward from whatever partial results were accumulated
+                # and returns them normally.
+                if self.telemetry:
+                    self.telemetry.log({
+                        "step": step,
+                        "node": next_node,
+                        "error": str(exc),
+                        "pass_rate": pass_rate,
+                    })
+                break
 
             # Track tokens and final code
             tokens_used += output.cost_est

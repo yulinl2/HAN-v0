@@ -35,15 +35,18 @@ class Population:
         while len(new_pop) < self.size:
             parent = random.choice(survivors)
             child = copy.deepcopy(parent)
-            # Apply a simple mutation: randomly add or remove an edge
+            # Apply a simple mutation: randomly add or remove an edge.
+            # We always apply a mutation when the graph has at least 2 nodes,
+            # preventing silent clones with no variation.
             graph: AtomGraph = child["graph"]
-            if graph.active_edges and random.random() < 0.5:
-                edge = random.choice(graph.active_edges)
-                graph.remove_edge(edge[0], edge[1])
-            elif len(graph.nodes) >= 2:
-                nodes = list(graph.nodes)
-                u, v = random.sample(nodes, 2)
-                graph.add_edge(u, v)
+            if len(graph.nodes) >= 2:
+                if graph.active_edges and random.random() < 0.5:
+                    edge = random.choice(graph.active_edges)
+                    graph.remove_edge(edge[0], edge[1])
+                else:
+                    nodes = list(graph.nodes)
+                    u, v = random.sample(nodes, 2)
+                    graph.add_edge(u, v)
             child["generation"] = self.generation + 1
             child["reward"] = 0.0
             new_pop.append(child)

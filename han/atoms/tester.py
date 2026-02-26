@@ -25,10 +25,26 @@ class TesterTool:
 
     def run(self, code: str, tests: List[str], timeout: int = 10) -> TestResult:
         """
-        code: Python function/module string
-        tests: list of test assertion strings, e.g. ["assert f(1) == 2", "assert f(0) == 0"]
-        timeout: seconds
-        Returns TestResult
+        Execute *code* and run each assertion string in *tests* inside a
+        subprocess, then return a ``TestResult`` with pass/fail counts.
+
+        **Security assumptions** — the subprocess provides process-level
+        isolation (separate PID, memory space), but no OS-level sandboxing
+        beyond the *timeout*.  Malicious test strings could still perform
+        file-system reads/writes, network calls, or fork-bomb attempts before
+        the timeout fires.  This tool is intended for use with
+        **trusted task definitions** only (e.g. hand-crafted YAML task files
+        in ``tasks/examples/``).  Do **not** expose it to untrusted user input
+        without adding additional safeguards (e.g. seccomp, restricted globals,
+        or a container-level sandbox).
+
+        Args:
+            code: Python function/module string to execute.
+            tests: List of assertion strings, e.g. ``["assert f(1) == 2"]``.
+            timeout: Maximum wall-clock seconds before the subprocess is killed.
+
+        Returns:
+            :class:`TestResult` with pass/fail counts and failure traces.
         """
         if not code.strip():
             return TestResult(error="No code provided")

@@ -9,7 +9,10 @@ class Telemetry:
         self.episode_id = episode_id
         os.makedirs(log_dir, exist_ok=True)
         filename = f"{episode_id}.ndjson" if episode_id else "latest.ndjson"
-        self._fh = open(os.path.join(log_dir, filename), "a", encoding="utf-8")
+        try:
+            self._fh = open(os.path.join(log_dir, filename), "a", encoding="utf-8")
+        except OSError as exc:
+            raise RuntimeError(f"Cannot open telemetry log '{filename}': {exc}") from exc
 
     def log(self, record: dict) -> None:
         entry = dict(record)
