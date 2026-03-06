@@ -14,7 +14,7 @@ han/
 ├── Makefile                # run / clean / dev helpers
 │
 ├── han/                    # main Python package
-│   ├── __init__.py
+│   ├── __init__.py         # exports HANOrganism, Controller
 │   ├── atoms/              # frozen LLM/tool wrappers
 │   │   ├── base.py
 │   │   ├── planner.py
@@ -24,11 +24,13 @@ han/
 │   │   └── tester.py
 │   │
 │   ├── policies/           # learnable components
+│   │   ├── controller.py   # ← Controller: bundles router + scheduler
 │   │   ├── router.py
 │   │   ├── scheduler.py
 │   │   └── editor.py
 │   │
 │   ├── core/               # "physics": execution engine
+│   │   ├── organism.py     # ← HANOrganism: top-level agent handle
 │   │   ├── messages.py
 │   │   ├── graph.py
 │   │   ├── episode.py
@@ -87,6 +89,8 @@ Each file = one capability, totally stateless except prompt + model call.
 
 The **only learnable** modules: router, scheduler, editor.
 
+* `controller.py`: Bundles `RouterPolicy` + `SchedulerPolicy` into a single `Controller` — the agent’s “brainstem” (who sees what, who acts when).
+
 ### `core/`
 
 The “physics engine”:
@@ -96,6 +100,7 @@ The “physics engine”:
 * graph structure
 * reward shaping
 * telemetry capture
+* `organism.py`: `HANOrganism` — top-level agent handle; wraps atoms, graph, and controller; exposes `run_episode(task, mode)` and `snapshot()`.
 
 Stable logic; should rarely change.
 
@@ -159,10 +164,12 @@ Perfect for later visualization.
 
 Human-friendly resources:
 
-* architecture diagram
-* research notes
-* future ideas
-* exported notebooks
+* [`docs/README.md`](README.md) — repository layout & setup guide (this file)
+* [`docs/progress.md`](progress.md) — ✅ done checklist + 🔧 TO-DO milestones
+* [`docs/theory.md`](theory.md) — architecture description, pseudocode, and mathematical training scheme (for paper drafting)
+* [`docs/models.md`](models.md) — which base models to use per atom, how to configure them, cost guide
+* [`docs/dev_guide.md`](dev_guide.md) — dev strategy: DOs/DON'Ts, reusable workflows, LLM-dev pitfalls
+* `docs/han_layers.svg` — architecture diagram (placeholder; update when topology stabilises)
 
 ---
 
@@ -195,9 +202,16 @@ export OPENAI_API_KEY=...
 python experiments/run_experiment.py --config configs/env.yaml
 ```
 
-### 5️⃣ View logs in real time
+### 5️⃣ View logs and trajectories
 
 ```
+# Pretty step-by-step trace for all files in logs/
+make show-logs
+
+# One line per episode (compact)
+make show-logs-compact
+
+# Or stream a specific NDJSON file as it grows
 tail -f logs/latest.ndjson
 ```
 

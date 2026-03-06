@@ -1,0 +1,9 @@
+name: reverse_string
+spec: |
+  Write a Python function called `reverse_str` that takes a string s
+  and returns the reversed string.
+tests:
+  - "assert reverse_str('hello') == 'olleh'"
+  - "assert reverse_str('') == ''"
+  - "assert reverse_str('a') == 'a'"
+  - "assert reverse_str('abcd') == 'dcba'"
