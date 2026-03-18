@@ -12,29 +12,29 @@ If you only ask about raw total cost, then tossing in NP-hard goblins muddies th
 
 The cleaner theory should separate:
 
-\text{total resource cost} = \text{intrinsic problem cost} + \text{architectural overhead / inefficiency}.
+$$\text{total resource cost} = \text{intrinsic problem cost} + \text{architectural overhead / inefficiency}.$$
 
 That is the scientifically sane decomposition.
 
 ## The right object to measure
 
-For a task instance x and target error \varepsilon, define something like
+For a task instance $x$ and target error $\varepsilon$, define something like
 
-C^*(x,\varepsilon)
+$$C^*(x,\varepsilon)$$
 
-as the intrinsic cost of solving the instance to accuracy \varepsilon, under some allowed computation model. This is the cost that any method must pay, up to model-class assumptions.
+as the intrinsic cost of solving the instance to accuracy $\varepsilon$, under some allowed computation model. This is the cost that any method must pay, up to model-class assumptions.
 
 Then for an architecture A, define its realized cost
 
-T_A(x,\varepsilon).
+$$T_A(x,\varepsilon).$$
 
-What you really want to study is not just T_A, but the gap
+What you really want to study is not just $T_A$, but the gap
 
-\Delta_A(x,\varepsilon)=T_A(x,\varepsilon)-C^*(x,\varepsilon),
+$$\Delta_A(x,\varepsilon)=T_A(x,\varepsilon)-C^*(x,\varepsilon),$$
 
 or more robustly, a competitive ratio:
 
-\rho_A(x,\varepsilon)=\frac{T_A(x,\varepsilon)}{C^*(x,\varepsilon)}.
+$$\rho_A(x,\varepsilon)=\frac{T_A(x,\varepsilon)}{C^*(x,\varepsilon)}.$$
 
 That lets you say:
 
@@ -75,7 +75,7 @@ When you already know the topic of a paper, several things happen at once.
 
 You are not merely “ignoring distractions.” More importantly:
 
-1. you have a coarse latent hypothesis Z about what the paper is trying to do;
+1. you have a coarse latent hypothesis $Z$ about what the paper is trying to do;
 2. that hypothesis reduces uncertainty about what local symbols and claims mean;
 3. it narrows which interactions are worth checking carefully;
 4. it makes skipped details reconstructible from context.
@@ -83,21 +83,21 @@ You are not merely “ignoring distractions.” More importantly:
 ⠀
 That is not just filtering. That is top-down conditioning.
 
-Formally, if the local observations are X_1,\dots,X_n, and the target understanding is Y, then a high-level summary Z is useful when it sharply reduces uncertainty:
+Formally, if the local observations are $X_1,\dots,X_n$, and the target understanding is $Y$, then a high-level summary $Z$ is useful when it sharply reduces uncertainty:
 
-H(Y \mid X_{1:n}, Z) \ll H(Y \mid X_{1:n})
+$$H(Y \mid X_{1:n}, Z) \ll H(Y \mid X_{1:n})$$
 
 or more operationally, when it makes the relevant dependencies sparse:
 
-I(Y; X_j \mid X_i, Z)
+$$I(Y; X_j \mid X_i, Z)$$
 
-is significant for only a small set of j’s.
+is significant for only a small set of $j$’s.
 
 That is the real gold nugget.
 
-Without Z, many details look potentially relevant to many others.
+Without $Z$, many details look potentially relevant to many others.
 
-With Z, the dependency graph collapses into a much sparser one.
+With $Z$, the dependency graph collapses into a much sparser one.
 
 —
 
@@ -111,7 +111,7 @@ Dense attention basically says:
 
 So its computational graph is dense by default:
 
-T_{\text{attn}}(n) \sim O(n^2)
+$$T_{\text{attn}}(n) \sim O(n^2)$$
 
 because it pays for universal accessibility of information.
 
@@ -163,37 +163,37 @@ Sometimes blindness is a feature. Very cyber-monastic.
 
 I think the right formal object is something like conditional effective complexity.
 
-Let x=(x_1,\dots,x_n) be the input, and y the target output.
+Let $x=(x_1,\dots,x_n)$ be the input, and $y$ the target output.
 
 Define a hierarchy of summaries:
 
-z_1, z_2, \dots, z_L
+$$z_1, z_2, \dots, z_L$$
 
-where z_\ell is a coarse-to-fine latent representation. The point is that z_\ell should progressively reduce uncertainty about which fine-scale interactions matter.
+where $z_\ell$ is a coarse-to-fine latent representation. The point is that $z_\ell$ should progressively reduce uncertainty about which fine-scale interactions matter.
 
-Then define the conditional active neighborhood of token i at level \ell:
+Then define the conditional active neighborhood of token $i$ at level $\ell$:
 
-\mathcal N_\ell(i; z_\ell) = \{j : I(y; x_j \mid x_i, z_\ell) > \tau_\ell\}.
+$$\mathcal{N}_\ell(i; z_\ell) = \{j : I(y; x_j \mid x_i, z_\ell) > \tau_\ell\}.$$
 
-Interpretation: after conditioning on the current high-level summary z_\ell, which other positions still carry meaningful marginal information for resolving x_i’s role in the answer?
+Interpretation: after conditioning on the current high-level summary $z_\ell$, which other positions still carry meaningful marginal information for resolving $x_i$’s role in the answer?
 
 Then define the total conditional interaction burden:
 
-C_{\text{cond}}(x) = \min_{\{z_\ell\}} \sum_{\ell=1}^L \sum_{i=1}^n |\mathcal N_\ell(i; z_\ell)| + \text{cost}(z_\ell).
+$$C_{\text{cond}}(x) = \min_{\{z_\ell\}} \sum_{\ell=1}^L \sum_{i=1}^n |\mathcal{N}_\ell(i; z_\ell)| + \text{cost}(z_\ell).$$
 
 This is not the only possible definition, but it captures your intuition beautifully:
 
 * the task may look dense before conditioning;
 * after good high-level inference, the relevant dependency graph may become sparse;
-* HAN wins if it can cheaply find summaries z_\ell that cause this collapse.
+* HAN wins if it can cheaply find summaries $z_\ell$ that cause this collapse.
 
 So the theorem you’d want is not:
 
-> HAN is always \(O(n\polylog n)\).
+> HAN is always $O(n \operatorname{polylog} n)$.
 
 It is more like:
 
-> If there exists a hierarchy of summaries whose construction cost is \(O(n\polylog n)\) and for which the conditional active neighborhoods have total size \(O(n\polylog n)\), then HAN can solve the task in \(O(n\polylog n)\) time.
+> If there exists a hierarchy of summaries whose construction cost is $O(n \operatorname{polylog} n)$ and for which the conditional active neighborhoods have total size $O(n \operatorname{polylog} n)$, then HAN can solve the task in $O(n \operatorname{polylog} n)$ time.
 
 That is much more honest and much more interesting.
 
@@ -205,13 +205,13 @@ You can formulate the same idea in a cleaner statistical language.
 
 Suppose the model maintains a posterior over latent interpretations Z. At the beginning, uncertainty is broad, so many interactions look plausible. After a cheap coarse pass, the posterior concentrates:
 
-p(Z \mid x) \to p(Z \mid \text{coarse features of }x).
+$$p(Z \mid x) \to p(Z \mid \text{coarse features of }x).$$
 
-Then the relevance kernel between positions i,j becomes:
+Then the relevance kernel between positions $i,j$ becomes:
 
-R_{ij} = \mathbb E_{Z \mid x}\big[r(i,j;Z)\big].
+$$R_{ij} = \mathbb{E}_{Z \mid x}\big[r(i,j;Z)\big].$$
 
-If coarse inference makes R sparse, then later computation only needs to touch the high-mass entries. That is a lovely way to formalize “knowing the topic first makes reading easier.”
+If coarse inference makes $R$ sparse, then later computation only needs to touch the high-mass entries. That is a lovely way to formalize “knowing the topic first makes reading easier.”
 
 The key phenomenon is not just pruning. It is posterior concentration leading to sparsification of dependency structure.
 
@@ -285,20 +285,17 @@ That is a more profound claim.
 
 A theorem in your style might look like this:
 
-Assume there exists a hierarchy of summaries z_1,\dots,z_L such that:
+Assume there exists a hierarchy of summaries $z_1,\dots,z_L$ such that:
 
-1. each z_\ell can be computed from the previous level with cost \(O(n_\ell \polylog n)\),
-2. conditioned on z_\ell, the total number of relevant fine-scale interactions is
+1. each $z_\ell$ can be computed from the previous level with cost $O(n_\ell \operatorname{polylog} n)$,
+2. conditioned on $z_\ell$, the total number of relevant fine-scale interactions is
 
-3. \[
+$$\sum_i |\mathcal{N}_\ell(i;z_\ell)| = O(n_\ell \operatorname{polylog} n),$$
 
-4. \sum_i |\mathcal N_\ell(i;z_\ell)| = O(n_\ell \polylog n),
-
-5. \]
-6. local decoding conditioned on z_\ell has bounded error growth.
+3. local decoding conditioned on $z_\ell$ has bounded error growth.
 
 ⠀
-Then a HAN-style architecture that explicitly computes z_\ell and routes only along \mathcal N_\ell achieves total cost \(O(n\polylog n)\).
+Then a HAN-style architecture that explicitly computes $z_\ell$ and routes only along $\mathcal{N}_\ell$ achieves total cost $O(n \operatorname{polylog} n)$.
 
 The adversarial case is exactly when no such hierarchy exists, or when constructing it already costs quadratic work.
 
@@ -328,17 +325,17 @@ That, to me, smells like a real research axis rather than a bag of vibes.
 
 I’d probably define three quantities:
 
-C_{\text{raw}}(x) = \text{interaction cost without conditioning}
+$$C_{\text{raw}}(x) = \text{interaction cost without conditioning}$$
 
-C_{\text{cond}}(x) = \min_{z \in \mathcal Z} \big[\text{cost}(z) + \text{interaction cost after conditioning on } z\big]
+$$C_{\text{cond}}(x) = \min_{z \in \mathcal{Z}} \big[\text{cost}(z) + \text{interaction cost after conditioning on } z\big]$$
 
-\text{Overhead}_A(x)=T_A(x)-C_{\text{cond}}(x).
+$$\text{Overhead}_A(x)=T_A(x)-C_{\text{cond}}(x).$$
 
 Then:
 
-* dense attention approximates C_{\text{raw}},
-* linear attention bets that a fixed low-rank summary approximates C_{\text{cond}},
-* HAN tries to learn z adaptively so that C_{\text{cond}} becomes small.
+* dense attention approximates $C_{\text{raw}}$,
+* linear attention bets that a fixed low-rank summary approximates $C_{\text{cond}}$,
+* HAN tries to learn $z$ adaptively so that $C_{\text{cond}}$ becomes small.
 
 That would already be a pretty crisp conceptual scaffold.
 
