@@ -48,15 +48,21 @@ class CrossBlockMatchGenerator(BaseGenerator):
 
     def _interaction(self, block_a: list[int], block_b: list[int], rule: str) -> int:
         if rule == "xor_match":
-            # XOR of element-wise XOR of the two blocks
-            min_len = min(len(block_a), len(block_b))
-            return sum(block_a[i] ^ block_b[i] for i in range(min_len)) % 2
+            # Compare popcount parity of the two blocks — this is NOT
+            # decomposable into a global linear function because it
+            # depends on which specific blocks are paired.
+            count_a = sum(block_a)
+            count_b = sum(block_b)
+            return int((count_a + count_b) % 3 == 0)
         elif rule == "equality_match":
             return int(block_a == block_b)
         elif rule == "pair_hash":
-            # Simple hash: sum of products mod 2
+            # Non-linear hash: depends on joint statistics of the pair
             min_len = min(len(block_a), len(block_b))
-            return sum(block_a[i] * block_b[i] for i in range(min_len)) % 2
+            h = 0
+            for i in range(min_len):
+                h = (h * 5 + block_a[i] * 3 + block_b[i] * 7 + i) % 11
+            return int(h < 5)
         return 0
 
     def generate_one(self, **params) -> Example:

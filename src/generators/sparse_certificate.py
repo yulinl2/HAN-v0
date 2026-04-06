@@ -172,8 +172,10 @@ class SparseCertificateGenerator(BaseGenerator):
             if hasattr(cfg, k):
                 setattr(cfg, k, v)
 
-        # Decide which docs have certs and which are valid
-        relevant_ids = sorted(self.rng.sample(range(cfg.num_docs), cfg.num_relevant_docs))
+        # Randomize the number of relevant docs per example (0 to num_relevant_docs)
+        # to ensure non-degenerate label distributions
+        actual_relevant = self.rng.randint(0, cfg.num_relevant_docs)
+        relevant_ids = sorted(self.rng.sample(range(cfg.num_docs), actual_relevant))
         num_fake = int(cfg.fake_cert_ratio * (cfg.num_docs - cfg.num_relevant_docs))
         remaining = [i for i in range(cfg.num_docs) if i not in relevant_ids]
         fake_ids = sorted(self.rng.sample(remaining, min(num_fake, len(remaining))))

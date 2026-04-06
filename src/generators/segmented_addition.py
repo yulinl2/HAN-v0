@@ -219,8 +219,9 @@ class SegmentedAdditionGenerator(BaseGenerator):
         vi = example.verifier_info
         a = int("".join(str(b) for b in vi["a_bits"]), 2)
         b = int("".join(str(b) for b in vi["b_bits"]), 2)
-        expected = bin(a + b)[2:]
-        return example.target == expected
+        # Compare integer values since target may have leading zeros from chunking
+        target_val = int(example.target, 2) if example.target else 0
+        return target_val == a + b
 
     def _difficulty_label(self, cfg: SegmentedAdditionConfig) -> str:
         if cfg.total_bits <= 16:

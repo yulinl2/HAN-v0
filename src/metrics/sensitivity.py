@@ -8,6 +8,20 @@ from typing import Any
 from ..generators.base import Example
 
 
+def _flip_tokens_in_text(text: str, prefix: str, flip_ratio: float,
+                         rng: random.Random) -> str:
+    """Flip tokens with given prefix in text, preserving line structure."""
+    import re
+    def replacer(match):
+        token = match.group(0)
+        if token.startswith(prefix) and len(token) == 2 and token[1] in "01":
+            if rng.random() < flip_ratio:
+                new_bit = "1" if token[1] == "0" else "0"
+                return f"{prefix}{new_bit}"
+        return token
+    return re.sub(rf'{prefix}[01]', replacer, text)
+
+
 def perturb_distractor_bits(
     example: Example,
     flip_ratio: float = 0.2,
@@ -19,22 +33,12 @@ def perturb_distractor_bits(
     The target should NOT change since only distractors are modified.
     """
     rng = rng or random.Random(42)
-    tokens = example.input_text.split()
-    new_tokens = []
-    for t in tokens:
-        if t.startswith("D") and len(t) == 2 and t[1] in "01":
-            if rng.random() < flip_ratio:
-                new_bit = "1" if t[1] == "0" else "0"
-                new_tokens.append(f"D{new_bit}")
-            else:
-                new_tokens.append(t)
-        else:
-            new_tokens.append(t)
+    new_text = _flip_tokens_in_text(example.input_text, "D", flip_ratio, rng)
     perturbed = Example(
         task_family=example.task_family,
         task_name=example.task_name,
         split=example.split,
-        input_text=" ".join(new_tokens),
+        input_text=new_text,
         target=example.target,  # Should remain unchanged
         intermediate_targets=example.intermediate_targets,
         meta={**example.meta, "perturbed": True, "flip_ratio": flip_ratio},
@@ -52,23 +56,13 @@ def perturb_relevant_bits(
 ) -> Example:
     """Perturb relevant tokens. The target WILL change."""
     rng = rng or random.Random(42)
-    tokens = example.input_text.split()
-    new_tokens = []
-    for t in tokens:
-        if t.startswith("R") and len(t) == 2 and t[1] in "01":
-            if rng.random() < flip_ratio:
-                new_bit = "1" if t[1] == "0" else "0"
-                new_tokens.append(f"R{new_bit}")
-            else:
-                new_tokens.append(t)
-        else:
-            new_tokens.append(t)
+    new_text = _flip_tokens_in_text(example.input_text, "R", flip_ratio, rng)
     # Note: target is invalidated; caller must recompute or use for sensitivity only
     perturbed = Example(
         task_family=example.task_family,
         task_name=example.task_name,
         split=example.split,
-        input_text=" ".join(new_tokens),
+        input_text=new_text,
         target=example.target,
         intermediate_targets=example.intermediate_targets,
         meta={**example.meta, "perturbed": True, "flip_ratio": flip_ratio, "relevant_perturbed": True},
