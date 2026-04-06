@@ -1,0 +1,298 @@
+"""Training loop for all models in the benchmark."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import time
+from pathlib import Path
+from typing import Any
+
+import torch
+import torch.nn as nn
+from torch.utils.data import DataLoader
+from tqdm import tqdm
+
+from ..generators.base import Example
+from ..metrics.accuracy import accuracy_from_logits, exact_match
+from .dataset import BenchmarkDataset, OracleHANDataset, SimpleTokenizer
+
+
+def build_model(model_type: str, config: dict) -> nn.Module:
+    """Build a model from config."""
+    if model_type == "flat_transformer":
+        from ..models.flat_transformer import FlatTransformer
+        return FlatTransformer(**config)
+    elif model_type == "flat_intermediate":
+        from ..models.flat_intermediate import FlatTransformerIntermediate
+        return FlatTransformerIntermediate(**config)
+    elif model_type == "han_oracle":
+        from ..models.han_oracle import OracleHAN
+        return OracleHAN(**config)
+    elif model_type == "han_learned":
+        from ..models.han_learned import LearnedHAN
+        return LearnedHAN(**config)
+    else:
+        raise ValueError(f"Unknown model type: {model_type}")
+
+
+def load_examples(path: str | Path) -> list[Example]:
+    """Load examples from JSONL."""
+    examples = []
+    with open(path) as f:
+        for line in f:
+            examples.append(Example.from_dict(json.loads(line)))
+    return examples
+
+
+def train_epoch(
+    model: nn.Module,
+    dataloader: DataLoader,
+    optimizer: torch.optim.Optimizer,
+    device: torch.device,
+    model_type: str,
+) -> dict[str, float]:
+    """Train for one epoch."""
+    model.train()
+    total_loss = 0.0
+    total_correct = 0
+    total_samples = 0
+
+    for batch in tqdm(dataloader, desc="Training", leave=False):
+        optimizer.zero_grad()
+
+        if model_type in ("han_oracle",):
+            segment_ids = batch["segment_ids"].to(device)
+            segment_masks = batch["segment_masks"].to(device)
+            segment_count_mask = batch["segment_count_mask"].to(device)
+            targets = batch["target"].to(device)
+
+            out = model(segment_ids, segment_masks, segment_count_mask)
+            logits = out["logits"]
+            loss = nn.functional.cross_entropy(logits, targets)
+
+            # Add local loss if available
+            if "local_logits" in out and "intermediate_targets" in batch:
+                int_targets = batch["intermediate_targets"].to(device)
+                local_logits = out["local_logits"]
+                bs, ns, nc = local_logits.shape
+                flat_logits = local_logits.reshape(-1, nc)
+                flat_targets = int_targets[:, :ns].reshape(-1)
+                valid = flat_targets >= 0
+                if valid.any():
+                    local_loss = nn.functional.cross_entropy(flat_logits[valid], flat_targets[valid])
+                    loss = loss + 0.5 * local_loss
+        else:
+            input_ids = batch["input_ids"].to(device)
+            attention_mask = batch["attention_mask"].to(device)
+            targets = batch["target"].to(device)
+
+            out = model(input_ids, attention_mask)
+            logits = out["logits"]
+            loss = nn.functional.cross_entropy(logits, targets)
+
+            # Intermediate loss for flat_intermediate
+            if model_type == "flat_intermediate" and "intermediate_logits" in out:
+                int_targets = batch["intermediate_targets"].to(device)
+                int_logits = out["intermediate_logits"]
+                bs, ns, nc = int_logits.shape
+                flat_logits = int_logits.reshape(-1, nc)
+                flat_targets = int_targets[:, :ns].reshape(-1)
+                valid = flat_targets >= 0
+                if valid.any():
+                    aux_loss = nn.functional.cross_entropy(flat_logits[valid], flat_targets[valid])
+                    loss = loss + 0.5 * aux_loss
+
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        optimizer.step()
+
+        total_loss += loss.item() * targets.size(0)
+        preds = logits.argmax(dim=-1)
+        total_correct += (preds == targets).sum().item()
+        total_samples += targets.size(0)
+
+    return {
+        "loss": total_loss / max(total_samples, 1),
+        "accuracy": total_correct / max(total_samples, 1),
+    }
+
+
+@torch.no_grad()
+def evaluate(
+    model: nn.Module,
+    dataloader: DataLoader,
+    device: torch.device,
+    model_type: str,
+) -> dict[str, float]:
+    """Evaluate the model."""
+    model.eval()
+    total_loss = 0.0
+    total_correct = 0
+    total_samples = 0
+
+    for batch in tqdm(dataloader, desc="Evaluating", leave=False):
+        if model_type in ("han_oracle",):
+            segment_ids = batch["segment_ids"].to(device)
+            segment_masks = batch["segment_masks"].to(device)
+            segment_count_mask = batch["segment_count_mask"].to(device)
+            targets = batch["target"].to(device)
+            out = model(segment_ids, segment_masks, segment_count_mask)
+        else:
+            input_ids = batch["input_ids"].to(device)
+            attention_mask = batch["attention_mask"].to(device)
+            targets = batch["target"].to(device)
+            out = model(input_ids, attention_mask)
+
+        logits = out["logits"]
+        loss = nn.functional.cross_entropy(logits, targets)
+
+        total_loss += loss.item() * targets.size(0)
+        preds = logits.argmax(dim=-1)
+        total_correct += (preds == targets).sum().item()
+        total_samples += targets.size(0)
+
+    return {
+        "loss": total_loss / max(total_samples, 1),
+        "accuracy": total_correct / max(total_samples, 1),
+    }
+
+
+def train(
+    model_type: str,
+    train_path: str,
+    test_path: str,
+    model_config: dict,
+    output_dir: str,
+    num_epochs: int = 50,
+    batch_size: int = 64,
+    lr: float = 1e-3,
+    device_str: str = "auto",
+    max_len: int = 1024,
+    encode_mode: str = "word",
+):
+    """Full training pipeline."""
+    if device_str == "auto":
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    else:
+        device = torch.device(device_str)
+
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    # Load data
+    train_examples = load_examples(train_path)
+    test_examples = load_examples(test_path)
+
+    # Build tokenizer
+    tokenizer = SimpleTokenizer()
+    tokenizer.build_vocab(train_examples + test_examples)
+    tokenizer.save(output_path / "tokenizer.json")
+
+    model_config["vocab_size"] = tokenizer.vocab_size
+
+    # Build datasets
+    if model_type == "han_oracle":
+        train_dataset = OracleHANDataset(train_examples, tokenizer, encode_mode=encode_mode)
+        test_dataset = OracleHANDataset(test_examples, tokenizer, encode_mode=encode_mode)
+    else:
+        train_dataset = BenchmarkDataset(train_examples, tokenizer, max_len, encode_mode)
+        test_dataset = BenchmarkDataset(test_examples, tokenizer, max_len, encode_mode)
+
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=0)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, num_workers=0)
+
+    # Build model
+    model = build_model(model_type, model_config).to(device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=num_epochs)
+
+    print(f"Model: {model_type}")
+    print(f"Parameters: {sum(p.numel() for p in model.parameters()):,}")
+    print(f"Train: {len(train_dataset)} | Test: {len(test_dataset)}")
+    print(f"Device: {device}")
+
+    # Training loop
+    best_acc = 0.0
+    history = []
+
+    for epoch in range(num_epochs):
+        train_metrics = train_epoch(model, train_loader, optimizer, device, model_type)
+        test_metrics = evaluate(model, test_loader, device, model_type)
+        scheduler.step()
+
+        epoch_results = {
+            "epoch": epoch,
+            "train_loss": train_metrics["loss"],
+            "train_acc": train_metrics["accuracy"],
+            "test_loss": test_metrics["loss"],
+            "test_acc": test_metrics["accuracy"],
+            "lr": scheduler.get_last_lr()[0],
+        }
+        history.append(epoch_results)
+
+        print(
+            f"Epoch {epoch:3d} | "
+            f"Train Loss: {train_metrics['loss']:.4f} Acc: {train_metrics['accuracy']:.4f} | "
+            f"Test Loss: {test_metrics['loss']:.4f} Acc: {test_metrics['accuracy']:.4f}"
+        )
+
+        if test_metrics["accuracy"] > best_acc:
+            best_acc = test_metrics["accuracy"]
+            torch.save(model.state_dict(), output_path / "best_model.pt")
+
+        # Save checkpoint every 10 epochs
+        if (epoch + 1) % 10 == 0:
+            torch.save(model.state_dict(), output_path / f"checkpoint_epoch{epoch}.pt")
+
+    # Save final model and history
+    torch.save(model.state_dict(), output_path / "final_model.pt")
+    with open(output_path / "history.json", "w") as f:
+        json.dump(history, f, indent=2)
+    with open(output_path / "config.json", "w") as f:
+        json.dump({"model_type": model_type, "model_config": model_config}, f, indent=2)
+
+    print(f"\nBest test accuracy: {best_acc:.4f}")
+    return history
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Train a benchmark model")
+    parser.add_argument("--model", type=str, required=True,
+                        choices=["flat_transformer", "flat_intermediate", "han_oracle", "han_learned"])
+    parser.add_argument("--train-data", type=str, required=True)
+    parser.add_argument("--test-data", type=str, required=True)
+    parser.add_argument("--output-dir", type=str, default="results/")
+    parser.add_argument("--epochs", type=int, default=50)
+    parser.add_argument("--batch-size", type=int, default=64)
+    parser.add_argument("--lr", type=float, default=1e-3)
+    parser.add_argument("--d-model", type=int, default=128)
+    parser.add_argument("--nhead", type=int, default=4)
+    parser.add_argument("--num-layers", type=int, default=4)
+    parser.add_argument("--max-len", type=int, default=1024)
+    parser.add_argument("--device", type=str, default="auto")
+    args = parser.parse_args()
+
+    model_config = {
+        "d_model": args.d_model,
+        "nhead": args.nhead,
+        "num_layers": args.num_layers,
+    }
+
+    train(
+        model_type=args.model,
+        train_path=args.train_data,
+        test_path=args.test_data,
+        model_config=model_config,
+        output_dir=args.output_dir,
+        num_epochs=args.epochs,
+        batch_size=args.batch_size,
+        lr=args.lr,
+        device_str=args.device,
+        max_len=args.max_len,
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,58 @@
+# Global Pseudohash configuration (Negative Control 5B)
+task_family: global_hash
+description: >
+  Negative control. The target is a globally mixed hash function.
+  Local summaries are insufficient because the state is globally entangled.
+
+generator:
+  sequence_length: 32
+  vocab_size: 16
+  modulus: 97
+  A: 7
+  B: 3
+  accept_set_size: 3
+  distractor_style: none
+  seed: 42
+
+splits:
+  iid:
+    n_train: 5000
+    n_test: 1000
+  length_extrapolation:
+    train:
+      sequence_length: 16
+    test:
+      sequence_length: 128
+
+model:
+  flat_transformer:
+    d_model: 128
+    nhead: 4
+    num_layers: 4
+    dim_feedforward: 512
+    max_len: 1024
+
+  han_oracle:
+    local_d_model: 64
+    local_nhead: 2
+    local_num_layers: 2
+    summary_dim: 32
+    global_d_model: 64
+    global_nhead: 2
+    global_num_layers: 2
+    max_segments: 16
+
+  han_learned:
+    d_model: 128
+    nhead: 4
+    num_layers: 2
+    summary_dim: 32
+    max_segments: 8
+    global_d_model: 64
+    global_nhead: 2
+    global_num_layers: 2
+
+training:
+  epochs: 50
+  batch_size: 64
+  lr: 0.001

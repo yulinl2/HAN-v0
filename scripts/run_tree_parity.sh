@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+
+TASK="tree_parity"
+DATA_DIR="data/${TASK}"
+RESULTS_DIR="results/${TASK}"
+SEED=42
+
+echo "=== Generating ${TASK} data ==="
+python -m src.generators.tree_parity \
+    --output "${DATA_DIR}/" \
+    --n-train 5000 \
+    --n-test 1000 \
+    --seed ${SEED}
+
+for MODEL in flat_transformer flat_intermediate han_oracle han_learned; do
+    echo "=== Training ${MODEL} on ${TASK} ==="
+    python -m src.training.train \
+        --model ${MODEL} \
+        --train-data "${DATA_DIR}/iid_train.jsonl" \
+        --test-data "${DATA_DIR}/iid_test.jsonl" \
+        --output-dir "${RESULTS_DIR}/${MODEL}" \
+        --epochs 50 \
+        --batch-size 64 \
+        --lr 0.001
+
+    echo "=== Evaluating ${MODEL} ==="
+    python -m src.training.evaluate \
+        --model ${MODEL} \
+        --checkpoint "${RESULTS_DIR}/${MODEL}/best_model.pt" \
+        --data-dir "${DATA_DIR}" \
+        --output-dir "${RESULTS_DIR}/${MODEL}" \
+        --config "${RESULTS_DIR}/${MODEL}/config.json"
+done
+
+echo "=== Plotting results ==="
+python -m src.plots.plot_length --results-dir "${RESULTS_DIR}" --title "Tree Parity: Accuracy vs Length"
+python -m src.plots.plot_noise --results-dir "${RESULTS_DIR}" --title "Tree Parity: Accuracy vs Noise"
+
+echo "=== Done ==="

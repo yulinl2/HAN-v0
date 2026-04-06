@@ -1,0 +1,60 @@
+# Cross-Block Random Matching configuration (Negative Control 5A)
+task_family: crossblock_match
+description: >
+  Negative control. Local summaries are insufficient because
+  the target depends on hidden random pairings across blocks.
+
+generator:
+  num_blocks: 8
+  block_size: 8
+  interaction_rule: xor_match
+  reveal_matching: false
+  distractor_ratio: 0.0
+  seed: 42
+
+splits:
+  iid:
+    n_train: 5000
+    n_test: 1000
+  length_extrapolation:
+    train:
+      num_blocks: 4
+    test:
+      num_blocks: 32
+  revealed_control:
+    # Reveal matching to show that oracle helps, but hierarchy without
+    # global matching knowledge should not help
+    reveal_matching: true
+
+model:
+  flat_transformer:
+    d_model: 128
+    nhead: 4
+    num_layers: 4
+    dim_feedforward: 512
+    max_len: 2048
+
+  han_oracle:
+    local_d_model: 64
+    local_nhead: 2
+    local_num_layers: 2
+    summary_dim: 32
+    global_d_model: 64
+    global_nhead: 2
+    global_num_layers: 2
+    max_segments: 32
+
+  han_learned:
+    d_model: 128
+    nhead: 4
+    num_layers: 2
+    summary_dim: 32
+    max_segments: 16
+    global_d_model: 64
+    global_nhead: 2
+    global_num_layers: 2
+
+training:
+  epochs: 50
+  batch_size: 64
+  lr: 0.001
