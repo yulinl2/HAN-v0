@@ -1,4 +1,45 @@
-"""Routing and summary fidelity metrics for hierarchical models."""
+"""Routing quality and summary fidelity metrics for hierarchical models.
+
+Motivation
+----------
+These metrics are specific to hierarchical architectures and measure
+*how well* the model decomposes the input, not just whether it gets the
+final answer right.
+
+Routing Accuracy
+~~~~~~~~~~~~~~~~
+For Learned-HAN, we compare the model's soft segment assignments against
+the oracle segment boundaries.  Since segment IDs are arbitrary (the
+model might label block 0 as "segment 3"), we find the best permutation
+alignment before computing accuracy:
+
+- For <= 10 segments: exhaustive permutation search (exact).
+- For > 10 segments: greedy one-to-one matching by overlap (approximate).
+
+High routing accuracy with high task accuracy confirms that the model
+*discovered* the correct decomposition.  High task accuracy with low
+routing accuracy suggests the model found an alternative (possibly
+valid) decomposition.
+
+Summary Fidelity
+~~~~~~~~~~~~~~~~
+Compares predicted local summaries against oracle summaries:
+
+- **Discrete summaries** (e.g., block parity bits): simple accuracy.
+- **Continuous summaries** (learned vectors): cosine similarity.
+
+Low summary fidelity with high task accuracy suggests the model is
+passing information through the summary bottleneck in an unexpected
+encoding.
+
+Certificate Precision/Recall
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+For the sparse-certificate task family specifically: precision and
+recall of certificate detection across documents, plus F1.  This
+measures whether the model correctly identifies which documents
+contain valid certificates (the per-document binary classification
+sub-problem).
+"""
 
 from __future__ import annotations
 
@@ -11,11 +52,19 @@ def routing_accuracy(
 ) -> float:
     """Measure how well the learned segmenter matches oracle segmentation.
 
-    Uses best-match permutation alignment (Hungarian matching).
+    Since segment IDs are arbitrary (the model may label oracle-block-0
+    as "segment 3"), this function finds the best permutation alignment
+    before computing accuracy.
+
+    For <= 10 unique segment IDs: exhaustive permutation search (exact).
+    For > 10: greedy one-to-one overlap matching (approximate).
 
     Args:
-        predicted_segments: (n_tokens,) predicted segment assignments
-        oracle_segments: (n_tokens,) oracle segment assignments
+        predicted_segments: (n_tokens,) predicted segment assignments.
+        oracle_segments: (n_tokens,) ground-truth segment assignments.
+
+    Returns:
+        Best-aligned accuracy in [0, 1].
     """
     from itertools import permutations
 
@@ -69,9 +118,16 @@ def summary_fidelity(
 ) -> dict[str, float]:
     """Measure how well predicted summaries match oracle summaries.
 
+    For discrete summaries (1D arrays): returns ``summary_accuracy``
+    (fraction of exact matches).
+
+    For continuous summaries (2D arrays): returns ``mean_cosine_similarity``
+    and ``min_cosine_similarity`` between corresponding predicted and
+    oracle summary vectors.
+
     Args:
-        predicted_summaries: (n_segments,) or (n_segments, dim)
-        oracle_summaries: (n_segments,) or (n_segments, dim)
+        predicted_summaries: (n_segments,) or (n_segments, dim).
+        oracle_summaries: (n_segments,) or (n_segments, dim).
     """
     if predicted_summaries.ndim == 1:
         # Discrete summaries
@@ -92,7 +148,12 @@ def certificate_precision_recall(
     predicted_valid: list[bool],
     actual_valid: list[bool],
 ) -> dict[str, float]:
-    """Compute precision and recall for certificate detection."""
+    """Compute precision, recall, and F1 for certificate detection.
+
+    Specific to the sparse-certificate task family.  Measures how
+    accurately the model identifies which documents contain valid
+    certificates (the per-document binary classification sub-problem).
+    """
     tp = sum(1 for p, a in zip(predicted_valid, actual_valid) if p and a)
     fp = sum(1 for p, a in zip(predicted_valid, actual_valid) if p and not a)
     fn = sum(1 for p, a in zip(predicted_valid, actual_valid) if not p and a)

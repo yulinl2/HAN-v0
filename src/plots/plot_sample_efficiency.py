@@ -1,4 +1,17 @@
-"""Plot accuracy vs training set size across models."""
+"""Plot accuracy vs training set size (sample efficiency) across models.
+
+Motivation
+----------
+Sample efficiency measures how quickly each model converges as a
+function of training data.  The hierarchical inductive bias should
+provide a stronger learning signal per example on positive-case tasks:
+each segment independently provides supervision for the local agent,
+effectively multiplying the training signal by the number of segments.
+
+The plot uses a log-scale x-axis (training set size) and linear y-axis
+(test accuracy), so a model with better sample efficiency appears as a
+line that rises earlier and steeper.
+"""
 
 from __future__ import annotations
 

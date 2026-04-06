@@ -1,7 +1,82 @@
-"""Learned-HAN model.
+"""Learned Hierarchical Attention Network (Learned-HAN).
 
-The model must learn local routing, local summary formation, and aggregation.
-No oracle segment boundaries are provided; the model learns to segment.
+Motivation
+----------
+Learned-HAN is the most *realistic* hierarchical model in the benchmark.
+Unlike Oracle-HAN, it receives no ground-truth segment boundaries.
+Instead, it must discover three things entirely from data:
+
+1. **Segmentation** — Which tokens belong to which segment.
+2. **Summarisation** — What information to extract from each segment.
+3. **Aggregation** — How to combine segment summaries into a global
+   prediction.
+
+This makes it the critical test of whether the hierarchical inductive
+bias is learnable end-to-end.  If Learned-HAN approaches Oracle-HAN
+performance, it means the routing problem is tractable.  If there is a
+large gap, it quantifies the difficulty of learning to segment.
+
+Architecture
+------------
+1. **LearnedSegmenter** — A transformer encoder that reads the full
+   input and produces a soft assignment matrix:
+   ``segment_probs[batch, token, segment]``.
+
+   During training, assignments are sampled via Gumbel-softmax
+   (temperature tau=1.0) for differentiable discrete routing.
+   At eval time, standard softmax is used (soft assignments).
+
+2. **Summary network** — For each segment, the model computes a
+   weighted pool of hidden states using the segment probabilities
+   as attention weights, then projects through a 2-layer MLP to
+   produce a ``summary_dim``-dimensional summary vector.
+
+3. **Local classifier** — Predicts intermediate targets from each
+   segment's summary (same as Oracle-HAN's local_logits).
+
+4. **GlobalAggregator** — Same architecture as Oracle-HAN: a
+   transformer over summary vectors with mean pooling and a
+   classification head.  Reuses the ``GlobalAggregator`` class.
+
+Soft Routing Mechanism
+----------------------
+The key innovation is *soft* rather than *hard* segmentation.  Each
+token contributes to every segment proportionally to its assignment
+probability.  Segments with total assignment weight below 0.1 are
+masked out in the aggregator (treated as empty).
+
+This avoids the non-differentiability of hard partitioning while still
+encouraging the model to concentrate tokens into distinct groups via
+the Gumbel-softmax temperature.
+
+Data Flow
+---------
+    Input: (batch, seq_len)  [from BenchmarkDataset, NOT OracleHANDataset]
+        |
+        v
+    LearnedSegmenter -> segment_probs: (batch, seq_len, max_segments)
+                     -> hidden_states: (batch, seq_len, d_model)
+        |
+        v
+    Weighted pooling: segment_reps = segment_probs^T @ hidden_states
+        |
+        v
+    Summary MLP -> summaries: (batch, max_segments, summary_dim)
+        |
+        v
+    GlobalAggregator
+        |
+        v
+    Logits: (batch, num_classes)
+
+Expected Behaviour
+------------------
+* On positive-case tasks: should outperform flat baselines but may
+  underperform Oracle-HAN (routing is imperfect).
+* On negative-control tasks: should show no advantage (soft routing
+  cannot help when local summaries are insufficient).
+* The routing accuracy metric (see ``metrics/routing.py``) measures
+  how closely the learned assignments match oracle boundaries.
 """
 
 from __future__ import annotations
@@ -18,7 +93,19 @@ from .han_oracle import LocalAgent, GlobalAggregator
 
 
 class LearnedSegmenter(nn.Module):
-    """Learns to segment a flat input into meaningful groups."""
+    """Transformer-based soft segmenter for flat input sequences.
+
+    Reads the full input through a transformer encoder, then projects
+    each token's hidden state to a ``max_segments``-dimensional logit
+    vector.  During training, Gumbel-softmax sampling produces
+    near-discrete but differentiable segment assignments.  At eval time,
+    standard softmax gives soft probabilities.
+
+    The segment_head is a single linear layer — keeping it simple
+    ensures that the routing decision is primarily driven by the
+    transformer's contextualised representations, not by a complex
+    routing network that might overfit.
+    """
 
     def __init__(
         self,
@@ -82,12 +169,17 @@ class LearnedSegmenter(nn.Module):
 
 
 class LearnedHAN(nn.Module):
-    """Learned Hierarchical Attention Network.
+    """Learned Hierarchical Attention Network with soft Gumbel-softmax routing.
+
+    End-to-end learnable HAN that discovers segmentation, summarisation,
+    and aggregation from data alone.  This is the most realistic
+    hierarchical baseline and the primary test of whether the HAN
+    inductive bias is learnable.
 
     Learns to:
-    1. Segment input into groups (via soft attention routing)
-    2. Produce local summaries per group
-    3. Aggregate summaries for final prediction
+    1. Segment input into groups (via Gumbel-softmax soft routing)
+    2. Produce local summaries per group (weighted pooling + MLP)
+    3. Aggregate summaries for final prediction (GlobalAggregator)
     """
 
     def __init__(

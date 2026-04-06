@@ -1,9 +1,66 @@
-"""Global Pseudohash negative control generator.
+"""Global Pseudohash — negative control (Task Family 5B).
 
-Task Family 5B: Negative control with globally mixing computation.
+Motivation
+----------
+This is the second *negative control* task, testing a different failure
+mode for hierarchical models than Cross-Block Matching.  Here, the
+computation is *inherently sequential and globally mixing*: each token
+updates a running hash state that depends on the *entire* prefix seen
+so far.
 
-The target depends on a toy globally mixed hash function.
-Local summaries are insufficient because the hash state is globally entangled.
+The hash function is:
+
+    state_0 = 0
+    state_{i+1} = ((state_i * A) XOR token_i XOR (B * i)) mod M
+
+    target = "TRUE" if state_N in accept_set else "FALSE"
+
+Because the hash mixes multiplicatively (``state * A``) and uses XOR
+with position-dependent terms (``B * i``), changing any single early
+token cascades through all subsequent states.  This means:
+
+1. **No local summary is sufficient.** A chunk of tokens cannot produce
+   a fixed-size summary that is independent of the preceding hash state.
+   The chunk's output depends on its carry-in state, and there are M
+   possible carry-in values (not just 2 as in binary addition).
+
+2. **The state space is large.** With modulus M (default 97), there are
+   97 possible intermediate states — far too many for a small summary
+   vector to enumerate.
+
+This is qualitatively different from Segmented Addition, where each
+chunk has only 2 possible behaviours (carry_in = 0 or 1).  The hash
+modulus creates exponentially many possible state trajectories through
+any given chunk.
+
+Scientific Purpose
+------------------
+If hierarchical models show no advantage (or a disadvantage) on this
+task relative to flat models, it confirms that the hierarchical
+inductive bias only helps when local summaries are genuinely sufficient.
+This validates the benchmark's positive-case results: the HAN advantage
+there is not an artifact of the architecture having more parameters or
+a different optimisation landscape, but specifically arises from
+matching the computational structure.
+
+Accept Set
+----------
+A small random subset of {0, ..., M-1} (default size 3) determines
+whether the final hash state maps to TRUE or FALSE.  The accept set is
+fixed per seed to ensure deterministic labels.
+
+Intermediate States
+-------------------
+Intermediate hash states are recorded at regular chunk boundaries
+(every sequence_length/4 tokens) for diagnostic purposes.  These show
+how the state evolves and confirm the global mixing property.
+
+Extrapolation Axes
+------------------
+* **Length** — Increase ``sequence_length`` (train on 16, test on 128).
+  Longer sequences have more mixing steps, making the task harder for
+  all models but especially for any model that tries to summarise
+  locally.
 """
 
 from __future__ import annotations
@@ -18,6 +75,30 @@ from .base import BaseGenerator, Example
 
 @dataclass
 class GlobalHashConfig:
+    """Configuration for the Global Pseudohash generator.
+
+    Parameters
+    ----------
+    sequence_length : int
+        Number of tokens in the input sequence.
+    vocab_size : int
+        Token values are drawn from {0, ..., vocab_size - 1}.
+    modulus : int
+        Hash state space size.  Larger moduli create more possible
+        intermediate states, making local summarisation harder.
+        Default 97 (a prime, ensuring good mixing).
+    A : int
+        Multiplicative constant in the hash update rule.
+    B : int
+        Position-dependent XOR constant in the hash update rule.
+    accept_set_size : int
+        Number of hash states that map to TRUE.  Smaller accept sets
+        produce sparser TRUE labels.
+    distractor_style : str
+        Reserved for future use: "none", "interleaved", "prefix".
+    seed : int
+        Random seed for reproducibility.
+    """
     sequence_length: int = 32
     vocab_size: int = 16
     modulus: int = 97
@@ -29,6 +110,20 @@ class GlobalHashConfig:
 
 
 class GlobalHashGenerator(BaseGenerator):
+    """Generator for the Global Pseudohash negative control task.
+
+    Produces examples where a sequential hash function is applied over
+    all input tokens, and the target depends on whether the final hash
+    state falls in a fixed accept set.
+
+    The hash is globally mixing: each token's contribution depends on
+    the full prefix state, making it impossible to compute useful local
+    summaries from sub-sequences without knowing the carry-in state
+    (which has ``modulus`` possible values).
+
+    The verifier independently recomputes the hash from the raw token
+    sequence stored in ``verifier_info``.
+    """
     task_family = "global_hash"
 
     def __init__(self, config: GlobalHashConfig | None = None, seed: int = 42):

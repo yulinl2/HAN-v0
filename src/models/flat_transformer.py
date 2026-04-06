@@ -1,7 +1,46 @@
-"""Flat Transformer baseline.
+"""Flat Transformer baseline model.
 
-Reads entire input and predicts the final answer directly.
-Standard encoder-only transformer with a classification head.
+Motivation
+----------
+This is the *null-hypothesis* baseline: a standard encoder-only
+transformer that processes the entire input as a flat token sequence
+with no hierarchical structure.  It serves as the lower bound for
+positive-case tasks (where hierarchical models should do better) and
+the reference for negative-control tasks (where hierarchical models
+should do no better).
+
+Architecture
+------------
+1. **Token embedding** — Learned embedding matrix, scaled by sqrt(d_model)
+   following Vaswani et al. (2017).
+2. **Sinusoidal positional encoding** — Fixed sinusoidal PE with dropout,
+   supporting sequences up to ``max_len`` tokens.
+3. **Transformer encoder** — ``num_layers`` standard encoder layers with
+   multi-head self-attention and feed-forward blocks.
+4. **Pooling** — Three strategies to reduce the sequence to a single
+   vector:
+   - ``cls``: A learnable [CLS] token is prepended; its final hidden
+     state is used as the sequence representation.
+   - ``mean``: Masked mean pooling over all non-padding positions.
+   - ``max``: Element-wise max over all positions.
+5. **Classification head** — LayerNorm -> Linear -> GELU -> Dropout ->
+   Linear, producing ``num_classes`` logits.
+
+Expected Behaviour
+------------------
+* On positive-case tasks, accuracy should degrade as input length grows
+  (attention over N tokens becomes the bottleneck).
+* On negative-control tasks, accuracy may match or exceed HAN models
+  (no information is lost through a hierarchical bottleneck).
+* Serves as the parameter-count-matched control against which HAN
+  improvements are measured.
+
+Implementation Notes
+--------------------
+* The attention mask is converted from a binary padding mask (1=attend,
+  0=pad) to PyTorch's ``src_key_padding_mask`` convention (True=ignore).
+* Returns both ``logits`` and ``hidden_states`` to support downstream
+  analysis (attention patterns, probing).
 """
 
 from __future__ import annotations
@@ -15,6 +54,14 @@ import torch.nn.functional as F
 
 
 class PositionalEncoding(nn.Module):
+    """Fixed sinusoidal positional encoding (Vaswani et al., 2017).
+
+    Pre-computes a (1, max_len, d_model) buffer of sine/cosine position
+    embeddings that is added to the token embeddings.  Not learned;
+    shared across all models that import this module (Oracle-HAN's
+    LocalAgent and GlobalAggregator, LearnedHAN's segmenter).
+    """
+
     def __init__(self, d_model: int, max_len: int = 4096, dropout: float = 0.1):
         super().__init__()
         self.dropout = nn.Dropout(p=dropout)
@@ -32,7 +79,33 @@ class PositionalEncoding(nn.Module):
 
 
 class FlatTransformer(nn.Module):
-    """Flat transformer baseline for classification tasks."""
+    """Flat encoder-only transformer for sequence classification.
+
+    Processes the full input as a single flat token sequence.  No segment
+    boundaries or hierarchical routing are used.  This is the simplest
+    baseline and the most direct comparison to HAN architectures.
+
+    Parameters
+    ----------
+    vocab_size : int
+        Size of the token vocabulary (set dynamically by the tokeniser).
+    d_model : int
+        Embedding and transformer hidden dimension.
+    nhead : int
+        Number of attention heads.
+    num_layers : int
+        Number of transformer encoder layers.
+    dim_feedforward : int
+        Inner dimension of the feed-forward sub-layers.
+    num_classes : int
+        Number of output classes (2 for binary tasks).
+    max_len : int
+        Maximum sequence length for positional encoding.
+    dropout : float
+        Dropout rate for embeddings, attention, and feed-forward layers.
+    pooling : str
+        Sequence-to-vector reduction: "cls", "mean", or "max".
+    """
 
     def __init__(
         self,

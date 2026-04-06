@@ -1,10 +1,68 @@
-"""Oracle-HAN model.
+"""Oracle Hierarchical Attention Network (Oracle-HAN).
 
-The true decomposition is exposed. Local agents receive correct partitions.
-The global aggregator receives correct local summary types.
+Motivation
+----------
+Oracle-HAN is the *upper-bound* hierarchical model.  It receives the
+ground-truth segment boundaries from the ``oracle_structure`` field,
+removing the need to learn routing.  This isolates the benefit of
+*architectural decomposition* — processing segments independently with
+a shared local agent, then aggregating fixed-size summaries — from the
+additional challenge of *learning to segment*.
 
-This model has access to the oracle_structure field and processes each
-local segment independently before aggregating.
+If Oracle-HAN significantly outperforms flat baselines on positive-case
+tasks, it proves that the hierarchical inductive bias (local processing
++ summary aggregation) is architecturally beneficial when the task is
+compositional.
+
+Architecture
+------------
+The model has two components:
+
+1. **LocalAgent** — A small transformer encoder that processes a single
+   segment (block / chunk / document / subtree) and produces:
+   - A ``summary`` vector (fixed-size, ``summary_dim``-dimensional)
+     obtained by mean-pooling the hidden states, then projecting through
+     a LayerNorm + Linear head.
+   - ``local_logits`` — An auxiliary binary prediction from the summary,
+     supervised by the intermediate target for that segment (block
+     parity, carry bit, certificate validity, etc.).
+
+   All segments share the same LocalAgent weights (weight sharing), so
+   the model learns a *universal* local summarisation function.
+
+2. **GlobalAggregator** — A transformer encoder that takes the sequence
+   of summary vectors (one per segment, in order), applies positional
+   encoding, and produces the final classification logits via mean
+   pooling + classification head.
+
+   The aggregator only sees compact summary vectors, not raw tokens.
+   This enforces the information bottleneck: if the summary is truly
+   sufficient, the aggregator has everything it needs; if not (as in
+   negative-control tasks), the bottleneck causes information loss.
+
+Data Flow
+---------
+    Input: (batch, num_segments, seg_len)  [from OracleHANDataset]
+        |
+        v
+    LocalAgent (shared weights, applied to each segment)
+        |
+        v
+    Summaries: (batch, num_segments, summary_dim)
+        |
+        v
+    GlobalAggregator
+        |
+        v
+    Logits: (batch, num_classes)
+
+Scientific Implications
+-----------------------
+* Oracle-HAN vs. FlatTransformer measures the value of hierarchical
+  architecture on compositional tasks.
+* Oracle-HAN vs. Learned-HAN measures the cost of learning to route.
+* Oracle-HAN on negative controls should show degraded performance
+  (the summary bottleneck discards globally entangled information).
 """
 
 from __future__ import annotations
@@ -20,7 +78,20 @@ from .flat_transformer import PositionalEncoding
 
 
 class LocalAgent(nn.Module):
-    """Processes a single local segment and produces a summary."""
+    """Shared local transformer that processes one segment independently.
+
+    Takes a single segment's token IDs and produces:
+    - ``summary``: A fixed-size vector (``summary_dim``-dimensional)
+      representing the segment's content.  Computed by mean-pooling
+      hidden states and projecting through LayerNorm + Linear.
+    - ``local_logits``: Binary classification logits from the summary,
+      used for auxiliary intermediate-target supervision.
+    - ``hidden_states``: Full hidden state sequence for analysis.
+
+    All segments in a batch share these weights, enforcing that the model
+    learns a universal summarisation function rather than memorising
+    per-position patterns.
+    """
 
     def __init__(
         self,
@@ -93,7 +164,17 @@ class LocalAgent(nn.Module):
 
 
 class GlobalAggregator(nn.Module):
-    """Aggregates local summaries to produce the final prediction."""
+    """Transformer that aggregates local summaries into a global prediction.
+
+    Takes an ordered sequence of summary vectors (one per segment),
+    projects them to the aggregator's hidden dimension, applies
+    positional encoding and transformer layers, then mean-pools and
+    classifies.
+
+    The aggregator operates on compact summaries, not raw tokens.  This
+    is the information bottleneck that makes Oracle-HAN compositional:
+    it can only succeed if the summaries carry sufficient information.
+    """
 
     def __init__(
         self,
@@ -158,8 +239,13 @@ class GlobalAggregator(nn.Module):
 class OracleHAN(nn.Module):
     """Oracle Hierarchical Attention Network.
 
-    Uses known segment boundaries to process each segment independently
-    with a local agent, then aggregates summaries with a global aggregator.
+    Uses ground-truth segment boundaries (from ``oracle_structure``) to
+    process each segment independently with a shared ``LocalAgent``,
+    then aggregates the resulting summary vectors with a
+    ``GlobalAggregator`` to produce final classification logits.
+
+    This is the upper-bound hierarchical model: it has perfect routing
+    but must still learn summarisation and aggregation from data.
     """
 
     def __init__(

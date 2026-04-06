@@ -1,4 +1,19 @@
-"""Plot accuracy vs input length across models."""
+"""Plot accuracy vs input length (token count) across models.
+
+Motivation
+----------
+Length extrapolation is a fundamental test of generalisation.  Models are
+trained on short inputs and evaluated on progressively longer ones.
+Hierarchical models that decompose the input into fixed-size segments
+should maintain accuracy because per-segment work stays constant — only
+the aggregator sees more summaries.  Flat models may degrade because
+self-attention cost is quadratic in sequence length and the model may
+not generalise its learned patterns to longer contexts.
+
+This plot directly visualises the core hypothesis of the benchmark: that
+hierarchical processing provides *length robustness* when the task
+admits local summaries.
+"""
 
 from __future__ import annotations
 

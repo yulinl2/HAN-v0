@@ -1,9 +1,65 @@
-"""Segmented Addition / Carry Propagation generator.
+"""Segmented Addition / Carry Propagation generator (Task Family 2).
 
-Task Family 2: The main serial-computation task.
+Motivation
+----------
+This task tests hierarchical processing on a problem with *serial
+dependencies* between segments — unlike Tree-of-Parities where segments
+are fully independent.  Binary addition requires carry propagation from
+the least-significant chunk to the most-significant chunk, so the local
+summary of each chunk is a (partial_sum, carry_out) pair that depends on
+the carry_in from the previous chunk.
 
-Two long binary integers are added. The key summary is a compact state
-(partial sum + carry out) per chunk, propagated serially.
+This is the hardest positive-case task for hierarchical models because
+the aggregation step is *sequential*: the global aggregator must process
+chunk summaries in order, threading the carry bit through each step.
+Nevertheless, the task is still compositionally decomposable because:
+
+1. Each chunk can independently compute its *local addition* given a
+   carry-in bit (only 2 possible states: carry_in = 0 or 1).
+2. The aggregator's job reduces to propagating a single-bit carry
+   through K chunks — O(K) work on compact summaries instead of O(N)
+   work on raw bits.
+
+Compositional Structure
+-----------------------
+Given two N-bit binary numbers A and B, chunked into K pieces of size C:
+
+    For chunk_i (processing from LSB to MSB):
+        sum_chunk_i, carry_out_i = add(A_chunk_i, B_chunk_i, carry_in_i)
+
+    carry_in_0 = 0
+    carry_in_{i+1} = carry_out_i
+    target = concat(sum_chunk_K, ..., sum_chunk_0)  [MSB first]
+
+Carry Density Modes
+-------------------
+* ``low``  — Bits biased toward 0 (P(1)=0.3), producing few carries.
+* ``mixed`` — Uniform random bits, moderate carry frequency.
+* ``high``  — Bits biased toward 1 (P(1)=0.7), producing many carries
+  and long carry chains.
+
+Training on ``low`` and testing on ``high`` creates a carry-density
+extrapolation split that measures whether models generalise the carry
+propagation mechanism.
+
+Extrapolation Axes
+------------------
+* **Length** — Increase ``total_bits`` (e.g. train on 16, test on 128).
+* **Noise** — Train on low carry density, test on high carry density.
+
+Scientific Implication
+----------------------
+Success on this task demonstrates that hierarchical models can handle
+*sequential* compositional structure (not just parallel/independent
+blocks).  A flat model must implicitly learn carry propagation across the
+full bit string, while a hierarchical model only needs to propagate
+carry across K summary vectors.
+
+Verifier Note
+-------------
+The verifier compares integer values (``int(target, 2) == a + b``)
+rather than string equality, because chunk padding may introduce leading
+zeros in the target that are absent from a naive ``bin(a+b)[2:]``.
 """
 
 from __future__ import annotations
@@ -18,6 +74,32 @@ from .base import BaseGenerator, Example
 
 @dataclass
 class SegmentedAdditionConfig:
+    """Configuration for the Segmented Addition generator.
+
+    Parameters
+    ----------
+    total_bits : int
+        Bit-width of each operand (A and B).  Must be >= 1.
+    chunk_size : int
+        Number of bits per chunk for segmented processing.  Must be >= 1.
+        If total_bits is not divisible by chunk_size, the most-significant
+        chunk is zero-padded.
+    base : int
+        Number base (currently fixed at 2 for binary).
+    carry_density_mode : str
+        Controls the probability of 1-bits: "low" (P=0.3), "mixed"
+        (P=0.5), "high" (P=0.7).  Higher density produces more carry
+        propagation events.
+    formatting_noise : float
+        Probability of adding random whitespace to input lines.
+        0.0 = clean formatting.
+    expose_carry_in : bool
+        If True, the prompt hints at carry-in for each chunk.
+    request_intermediate_outputs : bool
+        If True, the prompt encourages chunk-by-chunk reasoning.
+    seed : int
+        Random seed for reproducibility.
+    """
     total_bits: int = 16
     chunk_size: int = 4
     base: int = 2
@@ -35,6 +117,19 @@ class SegmentedAdditionConfig:
 
 
 class SegmentedAdditionGenerator(BaseGenerator):
+    """Generator for the Segmented Addition / Carry Propagation task.
+
+    Produces examples where two N-bit binary numbers are added.  The
+    computation is chunked: each chunk produces a local sum and a carry-out
+    bit that feeds into the next chunk.
+
+    The oracle structure exposes chunk boundaries with per-chunk operands
+    and carry-in values, allowing Oracle-HAN to process each chunk
+    independently and then propagate carries at the aggregator level.
+
+    The verifier compares integer values rather than string equality to
+    handle leading-zero differences between chunked and direct addition.
+    """
     task_family = "segmented_addition"
 
     def __init__(self, config: SegmentedAdditionConfig | None = None, seed: int = 42):

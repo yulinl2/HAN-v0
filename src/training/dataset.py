@@ -1,4 +1,51 @@
-"""Dataset and tokenizer utilities for the benchmark."""
+"""Dataset and tokeniser utilities for the benchmark.
+
+Motivation
+----------
+This module bridges the gap between the generator output (``Example``
+dataclass with natural-language text) and the model input (padded
+integer tensors with attention masks).  It provides three components:
+
+``SimpleTokenizer``
+    A minimal word/character-level tokeniser that builds a vocabulary
+    from training examples.  Not a learned tokeniser (no BPE or
+    SentencePiece) — this is deliberate: the benchmark tasks use
+    controlled vocabularies (R0, R1, D0, D1, etc.) where sub-word
+    tokenisation would be counterproductive.  The tokeniser assigns
+    sequential integer IDs, with reserved tokens <PAD> (0) and <UNK> (1).
+
+``BenchmarkDataset``
+    PyTorch Dataset for flat models (FlatTransformer, FlatTransformerIntermediate,
+    LearnedHAN).  Encodes ``input_text`` to padded token IDs with
+    attention masks, maps string targets to integer class indices via
+    ``target_map``, and extracts intermediate targets from the example's
+    ``intermediate_targets`` dict (block parities, carry chains, or
+    node values depending on task family).
+
+``OracleHANDataset``
+    PyTorch Dataset for Oracle-HAN.  Instead of encoding the full input
+    as a flat sequence, it extracts per-segment token sequences from the
+    ``oracle_structure`` field.  Each segment is independently tokenised
+    and padded to ``max_seg_len``, and the number of segments is padded
+    to ``max_segments``.  A ``segment_count_mask`` indicates which
+    segments are real vs. padding.
+
+    The ``_extract_segments()`` method handles all task families:
+    - tree_parity: ``oracle_structure["blocks"]`` -> block token lists
+    - segmented_addition: ``oracle_structure["chunks"]`` -> chunk pairs
+    - tree_formula: ``oracle_structure["subtrees"]`` -> serialised subtrees
+    - sparse_certificate: ``oracle_structure["doc_agents"]`` -> document texts
+    - crossblock_match: ``oracle_structure["pair_agents"]`` -> block pairs
+    - Fallback: split input_text by newlines
+
+Implementation Notes
+--------------------
+* Intermediate targets are padded to a fixed length (32 for flat, or
+  max_segments for oracle) with -1 as the padding value.  The training
+  loop masks out -1 targets when computing auxiliary loss.
+* ``target_map`` supports both bit-string targets ("0"/"1") and
+  Boolean targets ("TRUE"/"FALSE") via a unified mapping to 0/1.
+"""
 
 from __future__ import annotations
 
@@ -13,7 +60,15 @@ from ..generators.base import Example
 
 
 class SimpleTokenizer:
-    """Character/token-level tokenizer for benchmark tasks."""
+    """Minimal word/character-level tokeniser with sequential ID assignment.
+
+    Builds vocabulary from training examples by iterating over
+    whitespace-split tokens and individual characters.  No sub-word
+    tokenisation — the benchmark's controlled vocabularies (R0, R1, D0,
+    D1, block/region markers) are best handled at the word level.
+
+    Special tokens: <PAD> = 0, <UNK> = 1.
+    """
 
     def __init__(self, vocab: dict[str, int] | None = None):
         self.token_to_id: dict[str, int] = vocab or {}
@@ -78,7 +133,13 @@ class SimpleTokenizer:
 
 
 class BenchmarkDataset(Dataset):
-    """PyTorch dataset for benchmark examples."""
+    """PyTorch Dataset for flat models (FlatTransformer, FlatTransformerIntermediate, LearnedHAN).
+
+    Encodes each example's ``input_text`` as a padded token ID tensor
+    with an attention mask, maps the string target to an integer class
+    index, and extracts task-specific intermediate targets for auxiliary
+    supervision.
+    """
 
     def __init__(
         self,
@@ -155,7 +216,15 @@ class BenchmarkDataset(Dataset):
 
 
 class OracleHANDataset(Dataset):
-    """Dataset that provides oracle segment boundaries for HAN models."""
+    """PyTorch Dataset for Oracle-HAN with ground-truth segment boundaries.
+
+    Extracts per-segment token sequences from ``oracle_structure``,
+    tokenises and pads each segment independently, and provides a
+    ``segment_count_mask`` indicating real vs. padding segments.
+
+    Unlike ``BenchmarkDataset``, this produces 3D tensors:
+    ``(num_segments, seg_len)`` for segment_ids and segment_masks.
+    """
 
     def __init__(
         self,

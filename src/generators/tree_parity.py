@@ -1,10 +1,59 @@
-"""Tree-of-Parities with Distractors generator.
+"""Tree-of-Parities with Distractors generator (Task Family 1).
 
-Task Family 1: The cleanest positive case.
+Motivation
+----------
+This is the *cleanest* positive-case task in the benchmark.  It is
+designed to produce a problem where:
 
-Each input is partitioned into blocks containing relevant bits and distractors.
-Local summary = parity of relevant bits per block.
-Global target = tree composition (XOR) of block parities.
+* The input is naturally partitioned into independent *blocks*.
+* Each block contains a mix of *relevant* bits and *distractor* bits.
+* A compact *local summary* (the parity of the relevant bits) is both
+  sufficient and verifiable per block.
+* The *global target* is a deterministic function (XOR tree) of the
+  local summaries.
+
+Because XOR is associative and the block parities are independent, a
+hierarchical model that correctly identifies and summarises each block
+can solve the task with O(B) local work (B = block size) regardless of
+the total input length, while a flat model must attend over all N tokens
+simultaneously.
+
+Compositional Structure
+-----------------------
+Given blocks b_1, ..., b_K with relevant bits R_i per block:
+
+    local_summary_i  =  sum(R_i) mod 2          (block parity)
+    target           =  XOR-tree(local_summary_1, ..., local_summary_K)
+
+The XOR tree groups summaries by a configurable branching factor and
+recursively XORs groups until a single root bit remains.
+
+Marker Modes
+------------
+Three modes control how the model distinguishes relevant from distractor
+tokens, creating a difficulty gradient:
+
+* ``explicit`` — Relevant tokens are prefixed "R", distractors "D".
+  The model just needs to filter by prefix.
+* ``implicit`` — Relevant tokens use uppercase prefix ("A"), distractors
+  lowercase ("a").  Slightly harder to learn but still deterministic.
+* ``hidden-rule`` — All tokens share the same "T" prefix.  Relevant
+  positions are chosen randomly per block and are not marked.  The model
+  must learn the positional rule from the data distribution.
+
+Extrapolation Axes
+------------------
+* **Length** — Increase ``num_blocks`` and/or ``block_size``.
+* **Noise** — Decrease the ratio of relevant bits to total block size.
+* **Structure** — Vary ``tree_branching_factor`` and tree depth.
+
+Scientific Implication
+----------------------
+If Oracle-HAN achieves near-perfect accuracy while the flat transformer
+degrades with increasing length or noise, it demonstrates that
+hierarchical processing with correct routing exploits compositional
+structure.  If Learned-HAN also succeeds, it shows that the routing can
+be discovered from data.
 """
 
 from __future__ import annotations
@@ -20,6 +69,41 @@ from .base import BaseGenerator, Example
 
 @dataclass
 class TreeParityConfig:
+    """Configuration for the Tree-of-Parities generator.
+
+    Parameters
+    ----------
+    num_blocks : int
+        Number of independent blocks (K).  Each block is processed by
+        one local agent in the Oracle-HAN.  More blocks = longer input.
+    block_size : int
+        Total tokens per block (relevant + distractor).
+    num_relevant_per_block : int
+        Number of relevant bits per block.  Must be <= block_size.
+        The parity is computed over these bits only.
+    distractor_ratio : float
+        Reserved for future use (ratio derived from block_size and
+        num_relevant_per_block).
+    tree_branching_factor : int
+        Branching factor of the XOR reduction tree.  Default 2 gives a
+        binary tree; 3 or higher gives wider, shallower trees.
+    tree_depth : int or None
+        If None, depth is determined automatically from num_blocks and
+        branching_factor.
+    relevant_marker_mode : str
+        How relevant tokens are distinguished: "explicit" (R/D prefix),
+        "implicit" (uppercase/lowercase), "hidden-rule" (uniform prefix,
+        random positions).
+    symbol_alphabet_size : int
+        Currently fixed at 2 (binary bits).
+    distractor_type : str
+        How distractor bits are generated: "random_bits" (uniform),
+        "near_relevant" (same distribution), "patterned" (alternating).
+    output_mode : str
+        Output format for the target (currently "bit": single 0/1).
+    seed : int
+        Random seed for reproducibility.
+    """
     num_blocks: int = 4
     block_size: int = 8
     num_relevant_per_block: int = 3
@@ -45,6 +129,18 @@ class TreeParityConfig:
 
 
 class TreeParityGenerator(BaseGenerator):
+    """Generator for the Tree-of-Parities with Distractors task.
+
+    Produces examples where:
+    1. The input contains K blocks, each with relevant and distractor bits.
+    2. The local summary per block is the parity (mod-2 sum) of relevant bits.
+    3. The global target is the XOR-tree reduction of all block parities.
+
+    The generator populates all ``Example`` fields including
+    ``oracle_structure`` (block boundaries and per-block task descriptions)
+    and ``verifier_info`` (relevant bits per block, block parities, root
+    value) for independent verification.
+    """
     task_family = "tree_parity"
 
     def __init__(self, config: TreeParityConfig | None = None, seed: int = 42):

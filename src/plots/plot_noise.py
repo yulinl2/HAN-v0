@@ -1,4 +1,16 @@
-"""Plot accuracy vs distractor/noise ratio across models."""
+"""Plot accuracy vs distractor/noise ratio across models.
+
+Motivation
+----------
+Noise robustness measures whether models can separate signal from noise.
+As the distractor ratio increases (more irrelevant tokens per block,
+more fake certificates per document, higher carry density), a model must
+more precisely identify and attend to the relevant information.
+
+Hierarchical models that learn to filter distractors at the local agent
+level should show flatter degradation curves than flat models, which must
+filter distractors at the global attention level over the full sequence.
+"""
 
 from __future__ import annotations
 

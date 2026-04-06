@@ -1,4 +1,37 @@
-"""Perturbation sensitivity and robustness metrics."""
+"""Perturbation sensitivity and robustness metrics.
+
+Motivation
+----------
+These functions apply controlled perturbations to input examples and
+measure whether the model's behaviour changes appropriately.  They test
+a deeper property than accuracy: *does the model attend to the right
+tokens?*
+
+Three perturbation types probe different aspects of feature attention:
+
+1. ``perturb_distractor_bits`` — Flips D-prefixed (distractor) tokens.
+   Since distractors are irrelevant to the target, a correct model
+   should produce the *same* prediction.  High flip rate under this
+   perturbation indicates the model is erroneously attending to
+   distractors.
+
+2. ``perturb_relevant_bits`` — Flips R-prefixed (relevant) tokens.
+   Since relevant bits determine the target, a correct model *should*
+   change its prediction.  Low flip rate under this perturbation
+   indicates the model is ignoring relevant features.
+
+3. ``add_distractors`` — Appends extra D-prefixed tokens to each region.
+   The target should remain unchanged.  Sensitivity here indicates that
+   the model's representation is not invariant to distractor count.
+
+Implementation Notes
+--------------------
+Token flipping uses ``re.sub()`` rather than ``.split()`` + ``join()``
+to preserve the exact whitespace and newline structure of the input.
+This is important because the input format uses newlines to delimit
+regions, and destroying that structure would change the task semantics
+(discovered and fixed during testing — see audit_v1.md, Bug 4).
+"""
 
 from __future__ import annotations
 

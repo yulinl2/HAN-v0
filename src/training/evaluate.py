@@ -1,4 +1,38 @@
-"""Evaluation script for trained models across all splits."""
+"""Evaluation script for trained models across all data splits.
+
+Motivation
+----------
+This module runs a trained checkpoint against multiple data splits
+(IID, length extrapolation, noise extrapolation, structure extrapolation)
+and produces a single ``eval_results.json`` file that is consumed by the
+plotting modules.
+
+Unlike the in-training ``evaluate()`` function in ``train.py`` (which
+only computes loss and accuracy), this module:
+
+1. Converts integer predictions back to string labels (using the inverse
+   of ``target_map``) for ``exact_match`` computation.
+2. Extracts per-example metadata (lengths, noise levels) from the
+   ``Example`` objects for bucketed metrics.
+3. Runs the full ``compute_all_metrics`` suite including length
+   extrapolation accuracy, noise robustness curves, and intermediate
+   state accuracy.
+
+Usage
+-----
+The evaluation script is designed to be run from the command line::
+
+    python -m src.training.evaluate \\
+        --model flat_transformer \\
+        --checkpoint results/flat_transformer/best_model.pt \\
+        --data-dir data/tree_parity/ \\
+        --output-dir results/eval/tree_parity/flat_transformer/
+
+It automatically discovers all JSONL files in ``data-dir`` and evaluates
+each as a separate split.  The tokeniser is loaded from the checkpoint
+directory if available; otherwise, a new one is built from the evaluation
+data.
+"""
 
 from __future__ import annotations
 

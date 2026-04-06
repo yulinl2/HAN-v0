@@ -1,4 +1,27 @@
-"""Plot accuracy vs structural depth/complexity across models."""
+"""Plot accuracy vs structural depth/complexity across models.
+
+Motivation
+----------
+Structural depth is the primary axis along which hierarchical models
+should outperform flat models on positive-case tasks.  As the
+compositional depth increases (deeper XOR trees, more carry-propagation
+steps, deeper circuit trees), a flat model must perform more sequential
+reasoning steps within its fixed-depth transformer, while a hierarchical
+model decomposes the problem into local + aggregation sub-problems whose
+depth remains constant.
+
+This module produces two types of plots:
+
+``plot_accuracy_vs_depth``
+    Line plot of accuracy vs. depth/complexity bins.  Each model gets a
+    separate line.  The expected pattern on positive-case tasks is that
+    HAN lines stay flat while flat-model lines decline.
+
+``plot_comparison_grid``
+    Side-by-side bar charts comparing all models across all task families.
+    One subplot per task family, with grouped bars for each data split.
+    This provides the high-level "dashboard" view of the benchmark.
+"""
 
 from __future__ import annotations
 

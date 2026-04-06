@@ -1,7 +1,48 @@
 """Flat Transformer with Intermediate Supervision.
 
-Same architecture as FlatTransformer but with auxiliary heads that
-predict intermediate states (block parities, carry bits, etc.).
+Motivation
+----------
+This model tests whether providing *supervision signal* for intermediate
+states (block parities, carry bits, subtree values) is sufficient to
+close the performance gap between flat and hierarchical models —
+without any architectural decomposition.
+
+The idea is that if a flat model with intermediate supervision matches
+Oracle-HAN, then the HAN advantage on positive-case tasks is due to
+the *training signal* (knowing the decomposition targets), not the
+*architecture* (enforcing local processing).  Conversely, if the flat
+model still falls short, the architectural constraint itself is
+beneficial.
+
+Architecture
+------------
+1. **Base transformer** — A standard ``FlatTransformer`` (shared
+   implementation) processes the full input sequence.
+2. **Intermediate queries** — ``num_intermediate_slots`` learnable query
+   vectors, one per expected intermediate state (e.g., one per block).
+3. **Cross-attention** — The queries attend over the transformer's hidden
+   states to extract information about each intermediate target.
+4. **Intermediate head** — A small MLP classifies each query's
+   cross-attention output into ``intermediate_classes`` categories.
+
+The training loss is:
+
+    total_loss = main_loss + intermediate_loss_weight * aux_loss
+
+where ``main_loss`` is cross-entropy on the final target and ``aux_loss``
+is cross-entropy on the intermediate predictions (with -1 padding
+ignored).
+
+Expected Behaviour
+------------------
+* Should outperform plain FlatTransformer on positive-case tasks because
+  the intermediate supervision encourages learning compositional
+  representations.
+* May still underperform Oracle-HAN because the flat attention can
+  "cheat" by spreading intermediate information across all positions
+  rather than truly isolating segments.
+* On negative-control tasks, intermediate supervision provides no
+  benefit (there are no meaningful local summaries to predict).
 """
 
 from __future__ import annotations
@@ -16,7 +57,26 @@ from .flat_transformer import FlatTransformer, PositionalEncoding
 
 
 class FlatTransformerIntermediate(nn.Module):
-    """Flat transformer with auxiliary intermediate-state prediction heads."""
+    """Flat transformer with auxiliary cross-attention heads for intermediate supervision.
+
+    This model wraps a ``FlatTransformer`` and adds learned query vectors
+    that attend over the encoder's hidden states to predict intermediate
+    targets (block parities, carry chains, etc.).  The auxiliary loss
+    encourages the flat encoder to form representations that align with
+    the compositional structure of the task, even though the architecture
+    does not enforce local processing.
+
+    Parameters
+    ----------
+    num_intermediate_slots : int
+        Number of intermediate predictions to make (should match the
+        number of local summaries in the task, e.g., num_blocks).
+    intermediate_classes : int
+        Number of classes per intermediate slot (typically 2 for binary).
+    intermediate_loss_weight : float
+        Weight of the auxiliary loss relative to the main classification
+        loss.  Default 0.5 gives balanced contribution.
+    """
 
     def __init__(
         self,

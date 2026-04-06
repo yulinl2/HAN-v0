@@ -1,9 +1,77 @@
-"""Sparse Certificate Retrieval with Adversarial Distractors generator.
+"""Sparse Certificate Retrieval with Adversarial Distractors (Task Family 4).
 
-Task Family 4: The closest positive case to long-context reasoning.
+Motivation
+----------
+This is the positive-case task closest to real-world long-context
+reasoning.  The input consists of many *documents* (segments), only a
+few of which contain locally verifiable *certificates*.  The global
+answer is an aggregation over document-level certificate signals.
 
-Input = many documents, few contain locally verifiable certificates.
-Global answer = aggregation over certificate-level signals.
+The task tests whether hierarchical models can:
+
+1. **Independently verify** each document's certificate using only local
+   information (the verification rule is self-contained per document).
+2. **Aggregate** the document-level signals via a simple counting or
+   consistency rule that does not require cross-document attention.
+3. **Ignore** adversarial distractor documents that either contain no
+   certificate, contain a subtly invalid certificate (near-miss), or
+   mimic the format of valid certificates (format-clone).
+
+This design maps directly to real tasks like multi-document fact
+verification, evidence aggregation, and citation checking.
+
+Compositional Structure
+-----------------------
+Given D documents d_1, ..., d_D:
+
+    For each document d_i:
+        has_cert_i, valid_i = verify_certificate(d_i, rule)
+
+    target = aggregate(valid_1, ..., valid_D, rule, k)
+
+Certificate Types
+-----------------
+* ``checksum``     — Valid iff ``tag == (a + b) mod 10`` AND
+  ``header_key == witness_key``.
+* ``key-match``    — Valid iff ``header_key == witness_key``.
+* ``triplet-rule`` — Valid iff ``z == (x * y) mod 31``.
+
+Aggregator Rules
+----------------
+* ``exists_k``    — TRUE iff >= k valid certificates exist.
+* ``exact_k``     — TRUE iff exactly k valid certificates exist.
+* ``all_types``   — TRUE iff every document with a certificate has a
+  valid one.
+* ``consistency`` — TRUE iff all valid certificates share the same
+  ``header_key`` (mutual consistency check).
+
+Label Balance
+-------------
+To avoid degenerate label distributions (e.g. always TRUE when
+num_relevant >= k), the generator randomises the actual number of
+relevant documents per example: ``actual_relevant = rng.randint(0,
+num_relevant_docs)``.  This ensures both TRUE and FALSE labels appear
+with non-trivial frequency across the dataset.
+
+Distractor Styles
+-----------------
+* ``random``       — Pure filler text, no certificate fields.
+* ``near_miss``    — Contains certificate fields but with incorrect
+  values.
+* ``format_clone`` — Mimics valid certificate format but values fail
+  the verification rule.
+
+Extrapolation Axes
+------------------
+* **Length** — Increase ``num_docs`` (more documents to scan).
+* **Noise** — Increase ``fake_cert_ratio`` (more adversarial fakes).
+
+Scientific Implication
+----------------------
+Success demonstrates that hierarchical models exploit local verifiability:
+each document agent can independently determine certificate status, and
+the aggregator merely counts.  Flat models must attend across all
+documents simultaneously, which becomes harder as document count grows.
 """
 
 from __future__ import annotations
@@ -18,6 +86,40 @@ from .base import BaseGenerator, Example
 
 @dataclass
 class SparseCertConfig:
+    """Configuration for the Sparse Certificate Retrieval generator.
+
+    Parameters
+    ----------
+    num_docs : int
+        Total number of documents in the input.
+    doc_length : int
+        Number of filler words per document.
+    num_relevant_docs : int
+        Maximum number of documents that may contain valid certificates.
+        The actual count per example is randomised in [0, num_relevant_docs]
+        to ensure non-degenerate label distributions.  Must be <= num_docs.
+    fake_cert_ratio : float
+        Fraction of non-relevant documents that receive invalid
+        (adversarial) certificates.
+    certificate_type : str
+        Verification rule type: "checksum" (modular arithmetic),
+        "key-match" (header/witness key equality), "triplet-rule"
+        (multiplicative modular identity).
+    aggregator_rule : str
+        How document-level signals are combined: "exists_k" (at least k
+        valid), "exact_k" (exactly k valid), "all_types" (all certs
+        valid), "consistency" (all valid certs mutually consistent).
+    aggregator_k : int
+        Threshold parameter for exists_k and exact_k rules.
+    distractor_style : str
+        How non-relevant documents are constructed: "random" (pure filler),
+        "near_miss" (broken cert fields), "format_clone" (valid format,
+        invalid values).
+    mention_noise : float
+        Reserved for future use (random noise in certificate mentions).
+    seed : int
+        Random seed for reproducibility.
+    """
     num_docs: int = 16
     doc_length: int = 50
     num_relevant_docs: int = 3
@@ -37,6 +139,17 @@ class SparseCertConfig:
 
 
 class SparseCertificateGenerator(BaseGenerator):
+    """Generator for the Sparse Certificate Retrieval task.
+
+    Produces multi-document inputs where a few documents contain locally
+    verifiable certificates and the rest are distractors or adversarial
+    near-misses.  The global label is determined by an aggregation rule
+    over per-document certificate validity signals.
+
+    The oracle structure assigns one local agent per document, each tasked
+    with determining whether its document contains a valid certificate.
+    The aggregator then applies the counting or consistency rule.
+    """
     task_family = "sparse_certificate"
 
     def __init__(self, config: SparseCertConfig | None = None, seed: int = 42):

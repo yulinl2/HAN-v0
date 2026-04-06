@@ -1,9 +1,63 @@
-"""Cross-Block Random Matching negative control generator.
+"""Cross-Block Random Matching — negative control (Task Family 5A).
 
-Task Family 5A: Negative control where local summaries are insufficient.
+Motivation
+----------
+This is a *negative control* task designed to test the complementary
+hypothesis: hierarchical models should *not* help when the task lacks
+compositional structure.
 
-The target depends on hidden random pairings across distant blocks.
-No local block summary is sufficient without knowing the global partner assignment.
+The key property of this task is that the target depends on a hidden
+*random perfect matching* between blocks.  No individual block can
+compute a useful local summary because its contribution to the global
+answer depends on *which other block* it is paired with — and the
+pairing is not known to the model (unless ``reveal_matching=True``).
+
+This creates a fundamental information-theoretic bottleneck for
+hierarchical models: any fixed-size per-block summary must discard
+information about the block's content, but the interaction function
+requires joint access to both paired blocks.  In contrast, a flat model
+with full attention can in principle learn the matching by attending
+across all blocks.
+
+Compositional Structure (Intentionally Absent)
+-----------------------------------------------
+Given blocks b_1, ..., b_K and a hidden matching M = {(i_1, j_1), ...}:
+
+    For each pair (i, j) in M:
+        pair_result = interaction(b_i, b_j, rule)
+
+    target = XOR(pair_result_1, ..., pair_result_{K/2})
+
+The interaction function is deliberately *non-linear* and
+*matching-dependent*:
+
+* ``xor_match`` — ``int((popcount(b_i) + popcount(b_j)) % 3 == 0)``.
+  This depends on the *joint* popcount of the paired blocks, which
+  cannot be decomposed into independent per-block functions.
+* ``equality_match`` — ``int(b_i == b_j)``.  Requires exact comparison.
+* ``pair_hash`` — A non-linear rolling hash over aligned bit pairs:
+  ``h = (h * 5 + a[k] * 3 + b[k] * 7 + k) % 11; result = int(h < 5)``.
+
+Bug History
+-----------
+The original ``xor_match`` rule used ``sum(a_i XOR b_i) mod 2``, which
+is mathematically equivalent to ``XOR(all_bits)`` — completely
+independent of the matching.  This was caught during scientific
+validation testing and replaced with the popcount-mod-3 rule above.
+
+Expected Behaviour
+------------------
+* Oracle-HAN with revealed matching should succeed (it can route paired
+  blocks to the same agent).
+* Oracle-HAN with hidden matching should fail (per-block summaries
+  cannot capture the joint interaction).
+* Flat models may or may not succeed depending on sequence length, but
+  the hierarchical bottleneck should provide *no advantage*.
+
+Extrapolation Axes
+------------------
+* **Length** — Increase ``num_blocks``.
+* **Reveal** — Compare hidden vs. revealed matching performance.
 """
 
 from __future__ import annotations
@@ -18,6 +72,29 @@ from .base import BaseGenerator, Example
 
 @dataclass
 class CrossBlockMatchConfig:
+    """Configuration for the Cross-Block Random Matching generator.
+
+    Parameters
+    ----------
+    num_blocks : int
+        Number of blocks.  Must be even (rounded up if odd) because
+        the matching requires pairs.
+    block_size : int
+        Number of bits per block.
+    interaction_rule : str
+        How paired blocks interact: "xor_match" (popcount-mod-3),
+        "equality_match" (exact bit equality), "pair_hash" (non-linear
+        rolling hash).
+    reveal_matching : bool
+        If True, the prompt reveals which blocks are paired.  This
+        converts the task from a negative control (impossible to
+        decompose) to a positive case (each pair can be processed by
+        one agent).
+    distractor_ratio : float
+        Reserved for future use.
+    seed : int
+        Random seed for reproducibility.
+    """
     num_blocks: int = 8
     block_size: int = 8
     interaction_rule: str = "xor_match"  # "xor_match", "equality_match", "pair_hash"
@@ -27,6 +104,14 @@ class CrossBlockMatchConfig:
 
 
 class CrossBlockMatchGenerator(BaseGenerator):
+    """Generator for the Cross-Block Random Matching negative control.
+
+    Produces examples where blocks are randomly paired via a hidden
+    perfect matching, and the target depends on a non-linear interaction
+    between paired blocks.  No per-block summary can capture the
+    interaction without knowing the pairing, making this task
+    fundamentally incompatible with hierarchical decomposition.
+    """
     task_family = "crossblock_match"
 
     def __init__(self, config: CrossBlockMatchConfig | None = None, seed: int = 42):

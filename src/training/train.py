@@ -1,4 +1,52 @@
-"""Training loop for all models in the benchmark."""
+"""Training loop for all models in the benchmark.
+
+Motivation
+----------
+This module provides a unified training pipeline that handles all four
+model architectures with appropriate data routing, loss computation,
+and auxiliary supervision.
+
+Architecture
+------------
+The training pipeline consists of:
+
+1. **Model factory** (``build_model``) — Instantiates the correct model
+   class from a string type name and config dict.  Supports
+   ``flat_transformer``, ``flat_intermediate``, ``han_oracle``, and
+   ``han_learned``.
+
+2. **Training loop** (``train_epoch``) — One epoch of gradient descent:
+   - Routes batches appropriately (flat models receive ``input_ids`` +
+     ``attention_mask``; Oracle-HAN receives ``segment_ids`` +
+     ``segment_masks`` + ``segment_count_mask``).
+   - Computes main cross-entropy loss on final logits.
+   - Optionally adds auxiliary intermediate loss for
+     FlatTransformerIntermediate and Oracle-HAN (weighted 0.5x), masked
+     to ignore -1 padding in intermediate targets.
+   - Applies gradient clipping (max norm 1.0) for training stability.
+
+3. **Evaluation** (``evaluate``) — Inference-only pass with
+   ``@torch.no_grad()``.  Same batch routing as training but without
+   gradient computation or auxiliary loss.
+
+4. **Full pipeline** (``train``) — End-to-end experiment runner:
+   - Loads JSONL data and builds tokeniser vocabulary.
+   - Constructs the appropriate Dataset class (flat or oracle).
+   - Trains with AdamW optimiser and cosine-annealing LR schedule.
+   - Saves best model (by test accuracy), periodic checkpoints (every
+     10 epochs), final model, training history, and config.
+
+Design Decisions
+----------------
+* **Cosine annealing** — Smooth LR decay to zero, standard for
+  transformer training.
+* **Gradient clipping** — Max norm 1.0 prevents instability from the
+  Gumbel-softmax sampling in Learned-HAN.
+* **Auxiliary loss weight 0.5** — Balances the main task signal with
+  intermediate supervision without overwhelming the primary objective.
+* **No data augmentation** — The benchmark controls data variation
+  through generator parameters; augmentation would confound results.
+"""
 
 from __future__ import annotations
 
@@ -20,7 +68,12 @@ from .dataset import BenchmarkDataset, OracleHANDataset, SimpleTokenizer
 
 
 def build_model(model_type: str, config: dict) -> nn.Module:
-    """Build a model from config."""
+    """Instantiate a model from a type string and config dict.
+
+    Supported types: "flat_transformer", "flat_intermediate",
+    "han_oracle", "han_learned".  Raises ValueError for unknown types.
+    The config dict is passed as **kwargs to the model constructor.
+    """
     if model_type == "flat_transformer":
         from ..models.flat_transformer import FlatTransformer
         return FlatTransformer(**config)
@@ -53,7 +106,14 @@ def train_epoch(
     device: torch.device,
     model_type: str,
 ) -> dict[str, float]:
-    """Train for one epoch."""
+    """Run one training epoch and return loss and accuracy.
+
+    Handles batch routing for both flat models (input_ids + mask) and
+    Oracle-HAN (segment_ids + segment_masks + segment_count_mask).
+    Adds auxiliary intermediate loss (weight 0.5) for flat_intermediate
+    and han_oracle when intermediate targets are available.
+    Applies gradient clipping (max norm 1.0).
+    """
     model.train()
     total_loss = 0.0
     total_correct = 0
@@ -126,7 +186,11 @@ def evaluate(
     device: torch.device,
     model_type: str,
 ) -> dict[str, float]:
-    """Evaluate the model."""
+    """Evaluate the model on a dataset (no gradient computation).
+
+    Returns loss and accuracy.  Uses the same batch routing logic as
+    ``train_epoch`` but without backward passes or optimiser steps.
+    """
     model.eval()
     total_loss = 0.0
     total_correct = 0
@@ -172,7 +236,20 @@ def train(
     max_len: int = 1024,
     encode_mode: str = "word",
 ):
-    """Full training pipeline."""
+    """Full end-to-end training pipeline.
+
+    Loads data, builds tokeniser and datasets, trains the model with
+    AdamW + cosine annealing, evaluates every epoch, saves best/periodic
+    checkpoints and training history.
+
+    Saves to ``output_dir``:
+    - ``tokenizer.json`` — Vocabulary mapping.
+    - ``best_model.pt`` — Checkpoint with highest test accuracy.
+    - ``checkpoint_epoch{N}.pt`` — Periodic snapshots every 10 epochs.
+    - ``final_model.pt`` — Last-epoch checkpoint.
+    - ``history.json`` — Per-epoch train/test loss, accuracy, and LR.
+    - ``config.json`` — Model type and config for reproducibility.
+    """
     if device_str == "auto":
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     else:

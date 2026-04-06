@@ -1,9 +1,69 @@
-"""Tree Formula / Circuit Value generator.
+"""Tree Formula / Circuit Value generator (Task Family 3).
 
-Task Family 3: The most general compositional logic task.
+Motivation
+----------
+This is the most *general* positive-case task in the benchmark.  It
+subsumes Tree-of-Parities (which uses only XOR gates with binary leaves)
+by allowing arbitrary Boolean gates (AND, OR, XOR, NAND, MAJ) at each
+internal node, variable branching factors, and both balanced and
+unbalanced tree topologies.
 
-A rooted tree with bit leaves and logic gates at internal nodes.
-Target is the root value computed recursively.
+The scientific purpose is twofold:
+
+1. **Gate diversity** — Different gates interact differently with
+   hierarchical processing.  XOR is information-preserving (every child
+   bit matters equally), while AND/OR are information-collapsing (a
+   single 0 or 1 can short-circuit the subtree).  MAJ introduces a
+   voting threshold.  Mixing gates forces the model to learn
+   *gate-specific* summarisation rather than a single reduction rule.
+
+2. **Structural generalisation** — Training on shallow trees (depth 2)
+   and testing on deep trees (depth 5) measures whether hierarchical
+   models compositionally generalise the recursive evaluation procedure.
+
+Compositional Structure
+-----------------------
+A rooted tree T with leaves L (random bits) and internal nodes G (gates):
+
+    For each internal node g with children c_1, ..., c_k:
+        value(g) = gate_g(value(c_1), ..., value(c_k))
+
+    target = value(root)
+
+Each subtree is independently evaluable, producing a single-bit summary
+that is sufficient for its parent gate.
+
+Gate Functions
+--------------
+* ``AND``  — 1 iff all children are 1.
+* ``OR``   — 1 iff any child is 1.
+* ``XOR``  — sum of children mod 2.
+* ``NAND`` — NOT(AND(children)).
+* ``MAJ``  — 1 iff more than half the children are 1.
+
+The ``xor_fraction`` parameter controls the probability that a gate is
+XOR vs. drawn uniformly from the remaining gates.  High XOR fractions
+make the task harder (no short-circuit opportunities).
+
+Representation Modes
+--------------------
+* ``explicit_tree`` — One line per node: "Node0 = AND(Node1, Node2)".
+* ``prefix``        — Nested prefix notation: "(AND (XOR 0 1) 1)".
+* ``parenthesized`` — Function-call style: "AND(XOR(0, 1), 1)".
+
+These test whether the model's performance depends on the syntactic
+representation of the same underlying computation.
+
+Extrapolation Axes
+------------------
+* **Structure** — Train on depth 2, test on depth 5.
+* **XOR fraction** — Train on 0.1, test on 0.9.
+
+Scientific Implication
+----------------------
+If hierarchical models generalise from shallow to deep trees while flat
+models fail, it directly demonstrates that the recursive inductive bias
+aligns with recursive computation structure.
 """
 
 from __future__ import annotations
@@ -16,6 +76,9 @@ from pathlib import Path
 from .base import BaseGenerator, Example
 
 
+# Gate evaluation functions.
+# Each gate takes a list of child values (0 or 1) and returns a single bit.
+# These are the atomic operations at each internal node of the formula tree.
 GATE_FUNCTIONS = {
     "AND": lambda children: int(all(children)),
     "OR": lambda children: int(any(children)),
@@ -27,6 +90,35 @@ GATE_FUNCTIONS = {
 
 @dataclass
 class TreeFormulaConfig:
+    """Configuration for the Tree Formula / Circuit Value generator.
+
+    Parameters
+    ----------
+    num_leaves : int
+        Target number of leaves (used for unbalanced trees).
+    tree_depth : int
+        Depth of the formula tree (used for balanced trees).
+    branching_factor : int
+        Children per internal node.  Default 2 gives binary trees.
+        Setting to 1 produces chain (sequential) topologies.
+    gate_set : list[str] or None
+        Which gate types to use.  None defaults to all 5 gates.
+    xor_fraction : float
+        Probability that a gate is XOR.  Higher values make the task
+        harder because XOR preserves information (no short-circuit).
+    balanced : bool
+        If True, builds a perfectly balanced tree of the given depth.
+        If False, builds an unbalanced tree with approximately
+        num_leaves leaves.
+    representation_mode : str
+        How the tree is serialised to text: "explicit_tree" (one line
+        per node), "prefix" (nested S-expression), "parenthesized"
+        (function-call syntax).
+    distractor_subtrees : int
+        Number of irrelevant subtrees to add (reserved for future use).
+    seed : int
+        Random seed for reproducibility.
+    """
     num_leaves: int = 8
     tree_depth: int = 3
     branching_factor: int = 2
@@ -43,6 +135,17 @@ class TreeFormulaConfig:
 
 
 class TreeNode:
+    """A node in the Boolean formula tree.
+
+    Leaf nodes have ``gate=None`` and a fixed ``value`` (0 or 1).
+    Internal nodes have a ``gate`` string (e.g. "AND") and children.
+    Calling ``evaluate()`` recursively computes and caches the value
+    at every node, bottom-up.
+
+    The ``to_dict()`` method produces a JSON-serialisable nested dict
+    used in ``verifier_info`` and ``raw_structured_input``.
+    """
+
     def __init__(self, node_id: str, gate: str | None = None, value: int | None = None):
         self.node_id = node_id
         self.gate = gate
@@ -50,6 +153,7 @@ class TreeNode:
         self.children: list[TreeNode] = []
 
     def evaluate(self) -> int:
+        """Recursively evaluate the subtree rooted at this node."""
         if self.gate is None:
             return self.value
         child_vals = [c.evaluate() for c in self.children]
@@ -57,6 +161,7 @@ class TreeNode:
         return self.value
 
     def to_dict(self) -> dict:
+        """Serialise this subtree to a nested dict."""
         if self.gate is None:
             return {"node_id": self.node_id, "type": "leaf", "value": self.value}
         return {
@@ -69,6 +174,13 @@ class TreeNode:
 
 
 class TreeFormulaGenerator(BaseGenerator):
+    """Generator for the Tree Formula / Circuit Value task.
+
+    Builds random Boolean formula trees with configurable gate types,
+    branching factor, depth, and balance.  Each example's oracle structure
+    decomposes the tree into root-children subtrees, each of which can be
+    independently evaluated by a local agent.
+    """
     task_family = "tree_formula"
 
     def __init__(self, config: TreeFormulaConfig | None = None, seed: int = 42):

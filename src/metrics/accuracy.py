@@ -1,4 +1,56 @@
-"""Core accuracy and evaluation metrics."""
+"""Core accuracy and evaluation metrics.
+
+Motivation
+----------
+This module provides the primary quantitative measures for comparing
+model performance.  Beyond simple accuracy, it includes *bucketed*
+metrics that reveal how performance varies along the benchmark's
+extrapolation axes (input length, noise level, training set size), and
+*perturbation sensitivity* metrics that probe whether models are
+attending to the right input features.
+
+Functions
+---------
+``exact_match``
+    Basic string-equality accuracy.  Used for all task families
+    regardless of target format (binary bits, TRUE/FALSE, etc.).
+
+``accuracy_from_logits``
+    Argmax accuracy from raw model logits.  Used during training/eval
+    loops where targets are integer class indices.
+
+``length_extrapolation_accuracy``
+    Accuracy bucketed by input token count.  Reveals whether models
+    degrade on longer inputs — the key diagnostic for hierarchical
+    models, which should maintain accuracy because per-segment work
+    stays constant.
+
+``noise_robustness_curve``
+    Accuracy bucketed by noise/distractor level.  Shows whether models
+    are robust to irrelevant information — HANs that correctly filter
+    distractors at the local level should degrade more gracefully.
+
+``sample_efficiency``
+    Maps training set sizes to test accuracies.  Reveals whether the
+    hierarchical inductive bias provides a stronger learning signal
+    per example (steeper learning curve).
+
+``intermediate_state_accuracy``
+    Measures how well models predict intermediate targets (block
+    parities, carry bits, etc.).  High intermediate accuracy with low
+    final accuracy suggests correct local processing but broken
+    aggregation.  Low intermediate accuracy suggests the bottleneck:
+    the model is not learning to decompose.
+
+``perturbation_sensitivity``
+    Compares predictions before and after input perturbation.  Measures
+    flip rate (how many predictions change), accuracy drop, and
+    direction of change.
+
+``compute_all_metrics``
+    Convenience wrapper that runs all applicable metrics given the
+    available data (lengths, noise levels, intermediates).
+"""
 
 from __future__ import annotations
 
@@ -9,7 +61,11 @@ import numpy as np
 
 
 def exact_match(predictions: list[str], targets: list[str]) -> float:
-    """Compute exact match accuracy."""
+    """Compute exact string-equality accuracy between predictions and targets.
+
+    Works for all target formats: "0"/"1", "TRUE"/"FALSE", binary strings.
+    Returns 0.0 for empty prediction lists.
+    """
     if not predictions:
         return 0.0
     correct = sum(1 for p, t in zip(predictions, targets) if p == t)
@@ -28,7 +84,15 @@ def length_extrapolation_accuracy(
     lengths: list[int],
     length_bins: list[tuple[int, int]] | None = None,
 ) -> dict[str, float]:
-    """Compute accuracy bucketed by input length."""
+    """Compute accuracy bucketed by input token count.
+
+    Reveals whether models degrade on longer inputs.  Hierarchical models
+    should maintain accuracy across length bins on positive-case tasks.
+
+    If ``length_bins`` is None, 5 equal-width bins are auto-computed from
+    the min/max lengths.  Returns a dict mapping bin labels ("lo-hi") to
+    accuracy floats.
+    """
     if length_bins is None:
         min_l, max_l = min(lengths), max(lengths)
         step = max(1, (max_l - min_l) // 5)
@@ -51,7 +115,12 @@ def noise_robustness_curve(
     noise_levels: list[float],
     num_bins: int = 5,
 ) -> dict[str, float]:
-    """Compute accuracy as a function of noise/distractor level."""
+    """Compute accuracy as a function of noise/distractor level.
+
+    Reveals how robust each model is to irrelevant information.
+    Hierarchical models that filter distractors locally should show
+    flatter curves.
+    """
     min_n, max_n = min(noise_levels), max(noise_levels)
     step = max(1e-6, (max_n - min_n) / num_bins)
     results = {}
@@ -71,7 +140,12 @@ def sample_efficiency(
     train_sizes: list[int],
     accuracies: list[float],
 ) -> dict[str, float]:
-    """Record accuracy as a function of training set size."""
+    """Record accuracy as a function of training set size.
+
+    Returns a simple dict mapping stringified training sizes to accuracy
+    values.  The hierarchical inductive bias should produce steeper
+    learning curves (higher accuracy at small training set sizes).
+    """
     return {str(s): a for s, a in zip(train_sizes, accuracies)}
 
 
@@ -79,7 +153,12 @@ def intermediate_state_accuracy(
     predicted_intermediates: list[list[Any]],
     target_intermediates: list[list[Any]],
 ) -> float:
-    """Compute accuracy of intermediate state predictions."""
+    """Compute accuracy of intermediate state predictions.
+
+    Measures how well the model predicts local summaries (block parities,
+    carry bits, subtree values).  High intermediate accuracy with low
+    final accuracy suggests correct decomposition but broken aggregation.
+    """
     total = 0
     correct = 0
     for pred_list, targ_list in zip(predicted_intermediates, target_intermediates):
@@ -95,7 +174,14 @@ def perturbation_sensitivity(
     perturbed_predictions: list[str],
     targets: list[str],
 ) -> dict[str, float]:
-    """Measure how much predictions change under perturbation."""
+    """Measure how much predictions change under input perturbation.
+
+    Returns:
+    - ``original_accuracy``: Accuracy on unperturbed inputs.
+    - ``perturbed_accuracy``: Accuracy on perturbed inputs.
+    - ``flip_rate``: Fraction of examples where prediction changed.
+    - ``accuracy_drop``: original_accuracy - perturbed_accuracy.
+    """
     n = len(targets)
     orig_correct = sum(1 for p, t in zip(original_predictions, targets) if p == t)
     pert_correct = sum(1 for p, t in zip(perturbed_predictions, targets) if p == t)
@@ -117,7 +203,13 @@ def compute_all_metrics(
     predicted_intermediates: list[list[Any]] | None = None,
     target_intermediates: list[list[Any]] | None = None,
 ) -> dict[str, Any]:
-    """Compute all standard metrics."""
+    """Compute all standard metrics, including optional bucketed analyses.
+
+    Runs exact_match accuracy unconditionally, then adds
+    length_extrapolation, noise_robustness, and intermediate_accuracy
+    only if the corresponding data is provided.  This is the main entry
+    point called by the evaluation script.
+    """
     results: dict[str, Any] = {
         "accuracy": exact_match(predictions, targets),
         "n_samples": len(predictions),
