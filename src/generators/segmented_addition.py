@@ -27,6 +27,12 @@ class SegmentedAdditionConfig:
     request_intermediate_outputs: bool = False
     seed: int = 42
 
+    def __post_init__(self):
+        if self.total_bits < 1:
+            raise ValueError(f"total_bits must be >= 1, got {self.total_bits}")
+        if self.chunk_size < 1:
+            raise ValueError(f"chunk_size must be >= 1, got {self.chunk_size}")
+
 
 class SegmentedAdditionGenerator(BaseGenerator):
     task_family = "segmented_addition"

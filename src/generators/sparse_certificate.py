@@ -29,6 +29,12 @@ class SparseCertConfig:
     mention_noise: float = 0.0
     seed: int = 42
 
+    def __post_init__(self):
+        if self.num_relevant_docs > self.num_docs:
+            raise ValueError(
+                f"num_relevant_docs ({self.num_relevant_docs}) must be <= num_docs ({self.num_docs})"
+            )
+
 
 class SparseCertificateGenerator(BaseGenerator):
     task_family = "sparse_certificate"

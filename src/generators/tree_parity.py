@@ -32,6 +32,17 @@ class TreeParityConfig:
     output_mode: str = "bit"
     seed: int = 42
 
+    def __post_init__(self):
+        if self.num_relevant_per_block > self.block_size:
+            raise ValueError(
+                f"num_relevant_per_block ({self.num_relevant_per_block}) "
+                f"must be <= block_size ({self.block_size})"
+            )
+        if self.num_blocks < 1:
+            raise ValueError(f"num_blocks must be >= 1, got {self.num_blocks}")
+        if self.block_size < 1:
+            raise ValueError(f"block_size must be >= 1, got {self.block_size}")
+
 
 class TreeParityGenerator(BaseGenerator):
     task_family = "tree_parity"
@@ -74,12 +85,12 @@ class TreeParityGenerator(BaseGenerator):
             tokens = all_tokens
             relevant_positions = [i for i, t in enumerate(tokens) if t[0].isupper()]
         elif cfg.relevant_marker_mode == "hidden-rule":
-            # Relevant at even positions (after shuffle, re-place)
+            # Relevant tokens are placed at randomly chosen positions.
+            # All tokens share the same "T" prefix, so the model must
+            # learn which positions are relevant from the data distribution.
             all_bits = relevant_bits + distractors
             self.rng.shuffle(all_bits)
             tokens = [f"T{b}" for b in all_bits]
-            # Place relevant bits at specific positions based on a rule
-            # Rule: positions where index mod 3 == 0
             positions = sorted(self.rng.sample(range(len(tokens)), cfg.num_relevant_per_block))
             for idx, pos in enumerate(positions):
                 tokens[pos] = f"T{relevant_bits[idx]}"
