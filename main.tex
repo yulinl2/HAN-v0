@@ -1,0 +1,348 @@
+\documentclass[11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[numbers]{natbib}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{csquotes}
+\usepackage{microtype}
+\newcommand{\linjun}[1]{\textcolor{cyan}{[LZ:~#1]}}
+
+\setstretch{1.08}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+    citecolor=blue
+}
+
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+
+\newcommand{\polylog}{\operatorname{polylog}}
+\newcommand{\eff}{\mathrm{eff}}
+\newcommand{\ctx}{\mathrm{ctx}}
+
+\title{\textbf{HAN Memo Draft (v3)}}
+\author{Yulin Li}
+\date{Last modified: Wednesday 16:16, March 11, 2026}
+
+\begin{document}
+
+\maketitle
+
+\abstract{
+Modern reasoning systems are bottlenecked not only by intrinsic task hardness, but by the overhead of keeping too much information jointly active, globally accessible, and repeatedly revisited during inference. The key opportunity is to exploit conditional sparsifiability: after a useful high-level summary or latent frame is found, the relevant dependency graph may collapse from dense to sparse. A HAN-like architecture is proposed as a test-time coordination regime that preserves exact detail locally, summarizes across scales, and routes expensive reasoning only where the conditioned problem actually lives.
+}
+
+\section{Real-World Problem}
+
+Current AI systems degrade on tasks that are simultaneously:
+\begin{itemize}[leftmargin=1.5em]
+    \item long-context,
+    \item low-SNR,
+    \item compound / multi-stage,
+    \item and resource-constrained at both training time and inference time.
+\end{itemize}
+
+The practical burden should be decomposed as
+\[
+T_{\mathrm{total}}
+=
+T_{\mathrm{read}}
++
+T_{\mathrm{coord}}
++
+T_{\mathrm{solve}},
+\]
+where \(T_{\mathrm{read}}\) is the cost of ingesting and indexing context, % \linjun{single or multiple AI?},
+\(T_{\mathrm{coord}}\) is the cost of routing, branching, merging, revising, verifying, and synchronizing partial results, %\linjun{single or multiple AI?}, 
+and \(T_{\mathrm{solve}}\) is the intrinsic cost of the actual reasoning or search problem once the relevant state has been isolated.\footnote{This decomposition is additive as bookkeeping. However, poor reading or compression can indirectly increase downstream solving burden, so the read mechanism can have a multiplicative effect on realized total cost even when the accounting identity itself is additive.}
+
+The main scientific question is therefore not simply how to scale model size or context window, but how to reduce \emph{architecture-induced overhead} %\linjun{what does this architecture refers to?} 
+relative to intrinsic task complexity. This framing is especially natural once modern reasoning models are taken as the immediate baseline, since current work increasingly treats test-time compute, rollouts, verification, and search as first-class axes of capability rather than relying only on one-shot generation \citep{openai_reasoning_guide, ma2025surveyreasoning}.
+
+%\linjun{}
+
+\section{Core Diagnosis}
+
+The fundamental failure mode of current architectures is not merely lack of scale, but failure to cheaply discover and exploit the \emph{conditionally relevant structure} of a task.
+
+Before the right intermediate abstraction is found, too many interactions look potentially relevant. As a result:
+\begin{itemize}[leftmargin=1.5em]
+    \item dense global methods overpay by keeping too much jointly accessible,
+    \item compressed methods may destroy exact details before their relevance is known,
+    \item unstructured multi-agent systems may replace one monolith with chatter, duplication, and coordination drift.
+\end{itemize}
+
+The right object is therefore not static modularity, but \textbf{conditional sparsifiability}: after conditioning on a useful coarse latent frame, summary, or hypothesis, the effective dependency graph may collapse from dense to sparse. This perspective is motivated both by long-context failure modes in current LMs and by the broader trend toward inference-time search, revision, and verification in reasoning systems \citep{liu2024lostmiddle, wang2023selfconsistency, guo2025deepseekr1, ma2025surveyreasoning}.
+
+That is the conceptual center of HAN.
+
+\section{Context Size, Working Footprint, and Effective Workload}
+
+For intuition, let
+\[
+n := |X| + |C|
+\]
+denote the \emph{external problem context size}, where \(X\) is the explicit task prompt and \(C\) is auxiliary context such as documents, retrieved files, knowledge graphs, or environment observations.\footnote{Here \(n\) measures external problem context only. It does not include the generated reasoning trace. This is intentional: external context scale and active computational footprint should be separated.}
+
+Separately, let
+\[
+m_t
+\]
+denote the \emph{active working context size} at inference step \(t\): the amount of information actually visible to and jointly processed by the model at that step, including any selected subset of \(X,C\), plus generated scratch work, retrieved summaries, verifier comments, and shared memory state.\footnote{Dense attention rates should therefore be stated in terms of \(m_t\), not \(n\), unless the whole external context is active at that step.}
+
+At a still more intuitive level, one may speak of an \emph{effective workload size} \(n_{\eff}\): the amount of information that must remain jointly active and globally interactable for a given reasoning strategy to work. In the idealized lower-bound picture, define
+\[
+n_{\eff}^{*}
+=
+\text{the smallest active information footprint sufficient for a valid solution}.
+\]
+This reconciles the earlier intuition
+\[
+n \approx |X| + |C| + |\mathrm{CoT}|,
+\]
+which was not wrong so much as overloaded: it was trying to serve as a single proxy for prompt/context size, accumulated working trace, and overall test-time reasoning burden at once.\footnote{For precise accounting, that earlier proxy should be unpacked into external context size \(n\), active footprint \(m_t\), rollout budget, verification cost, and coordination overhead.}
+
+This separation matters because task complexity is not determined by \(n\) alone, while many architecture costs depend directly on the trajectory \(\{m_t\}\). A longer prompt may increase \(T_{\mathrm{read}}\) while decreasing \(T_{\mathrm{solve}}\); a short vague prompt may do the opposite. This is one reason recent reasoning-model discussions distinguish raw context length from test-time compute more carefully than earlier one-pass LLM narratives \citep{openai_reasoning_guide, ma2025surveyreasoning}.
+
+\section{Baseline Architectural Tradeoff}
+
+\subsection{Dense / Full Attention}
+
+Dense attention pays for universal pairwise accessibility. If the active working footprint at step \(t\) is \(m_t\), then the per-round interaction cost is
+\[
+T_{\mathrm{read/int}}^{(t)} = O(m_t^2).
+\]
+Over a reasoning rollout, the cumulative dense interaction burden is therefore
+\[
+\sum_t O(m_t^2).
+\]
+
+In the idealized successful-path view, even a perfect reasoning strategy still incurs a dense tax of order
+\[
+O\!\left((n_{\eff}^{*})^2\right)
+\]
+whenever the whole minimal sufficient footprint must remain jointly accessible.
+
+\subsection{FlashAttention}
+
+FlashAttention improves memory movement and practical efficiency for exact attention, but it does not change the all-pairs interaction structure of dense self-attention; the underlying exact attention mechanism remains quadratic in sequence length at the computational-graph level \citep{dao2022flashattention}.
+
+\subsection{Linear / Compressed Attention}
+
+Linear or compressed attention lowers read/interact cost by replacing dense global access with a compressed running state, often giving near-linear read cost in the active footprint. But the risk is now approximation error: the representation may fail exactly when a crucial low-level detail is not known to be relevant until after a later coarse hypothesis forms. Recent efficient-reasoning surveys explicitly discuss this broader tension between cheaper inference-time computation and preserving enough information for hard reasoning \citep{ma2025surveyreasoning}.
+
+So the baseline tradeoff is:
+\begin{itemize}[leftmargin=1.5em]
+    \item dense global access: expensive but faithful,
+    \item aggressive compression: cheap but brittle,
+    \item unstructured multi-agent coordination: potentially adaptive, but often coordination-heavy.
+\end{itemize}
+
+\section{HAN Hypothesis}
+
+HAN is motivated by the following hypothesis:
+
+\begin{quote}
+Many hard reasoning tasks do not require universal dense interaction over all active information at once. Instead, they require discovering a useful coarse frame early enough that the remaining relevant interactions become sparse and local.
+\end{quote}
+
+This is why a good high-level summary helps so much in real cognition: it is not merely \enquote{focus} in the weak sense of deleting distractors. It functions as a compressed prior that reduces ambiguity, restructures relevance, and makes skipped details reconstructible when needed.
+
+Formally, the target is a hierarchy of summaries \(z_1,\dots,z_L\) such that conditioning on \(z_\ell\) sharply shrinks the active dependency neighborhoods. One possible formulation is
+\[
+\mathcal N_\ell(i; z_\ell)
+=
+\{j : I(y; x_j \mid x_i, z_\ell) > \tau_\ell\},
+\]
+and the goal is to make the total conditional interaction burden
+\[
+C_{\mathrm{cond}}(x)
+=
+\min_{\{z_\ell\}}
+\sum_{\ell=1}^{L}\sum_i |\mathcal N_\ell(i;z_\ell)| + \mathrm{cost}(z_\ell)
+\]
+much smaller than the raw dense interaction burden.
+
+The practical theorem target is therefore not \enquote{HAN is always \(O(n\polylog n)\)}, but rather:
+
+\begin{quote}
+If a task family admits a hierarchy of summaries whose construction cost is \(O(n\polylog n)\) and whose induced conditional neighborhoods have total size \(O(n\polylog n)\), then a HAN-style architecture can solve the task in \(O(n\polylog n)\) time.
+\end{quote}
+
+This is also the cleanest way to connect HAN to the empirical failures of dense long-context processing: the issue is not merely context length itself, but failure to uncover the right conditional structure early enough \citep{liu2024lostmiddle}.\footnote{The intended claim is not that HAN always beats attention, nor that hierarchy is always better. The intended claim is conditional on the existence of useful multiscale summaries that induce sparse conditional neighborhoods.}
+
+\section{Proposed Solution: Pseudo-Recursive Hierarchical Coordination}
+
+HAN is not pure recursion in the strict sense, because shared context can be updated asynchronously and execution may be interrupted. But it is recursive in the more relevant scientific sense: the same message-passing logic repeats across levels of abstraction.
+
+\subsection{Top-down phase}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item Start with a loose high-level summary, roadmap, or latent hypothesis.
+    \item Branch when approximate independence is detected.
+    \item Stage sequential children when conditional dependence is foreseen.
+    \item Duplicate attempts when uncertainty remains high and distinct conceptual routes are still plausible.
+\end{itemize}
+
+The rough partition is initially proposed by planner-like motifs, but the actual partition of labor is not fully scripted: router and scheduler policies decide which block sees which message and when. Under budget pressure, redundancy penalties, and downstream reward, consistent routing patterns produce emergent specialization.
+
+\subsection{Bottom-up phase}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item Solve small local subproblems accurately first.
+    \item Preserve exact detail locally.
+    \item Summarize upward only what needs to cross scales.
+    \item Let sibling candidates compete rather than average away sharp structure.
+    \item Use critics, verifiers, and moderators through bounded local interfaces so that exact expensive reasoning remains localized.
+\end{itemize}
+
+The generic repeated flow is
+\[
+\text{local draft}
+\rightarrow
+\text{local convergence}
+\rightarrow
+\text{upward summary}
+\rightarrow
+\text{lateral coordination}
+\rightarrow
+\text{downward adjustment}
+\rightarrow
+\text{repeat}.
+\]
+
+\section{What Is Fixed, What Learns, and Why That Matters}
+
+HAN should be analyzed as a \emph{coordination-learning architecture}, not as a monolithic end-to-end learner.
+
+What remains fixed are:
+\begin{itemize}[leftmargin=1.5em]
+    \item atomic model/tool capabilities,
+    \item message protocol,
+    \item execution loop,
+    \item energy / reward rules,
+    \item allowed structural operations.
+\end{itemize}
+
+What learns are:
+\begin{itemize}[leftmargin=1.5em]
+    \item router,
+    \item scheduler,
+    \item optionally a slower structural editor or reward model.
+\end{itemize}
+
+This matters because HAN is specifically trying to shift part of the burden away from train-time capability formation and into test-time organization of weaker pre-formed atoms. The system can already produce rough solutions from day one because the atoms themselves are competent; learning improves coordination, specialization, and routing efficiency rather than basic atomic ability.
+
+That is the regime shift.
+
+\section{Ideal Overhead Target}
+
+Let \(C^*(x,\varepsilon)\) denote the intrinsic cost of solving task instance \(x\) to tolerance \(\varepsilon\), and let \(T_A(x,\varepsilon)\) denote the realized cost of architecture \(A\). Then the meaningful comparison is in terms of
+\[
+\Delta_A(x,\varepsilon)=T_A(x,\varepsilon)-C^*(x,\varepsilon)
+\quad\text{or}\quad
+\rho_A(x,\varepsilon)=\frac{T_A(x,\varepsilon)}{C^*(x,\varepsilon)}.
+\]
+
+Under this lens, HAN is not claiming to beat intrinsic complexity; it is claiming to reduce the overhead of discovering and exploiting conditionally relevant structure.
+
+The ideal overhead target is therefore something like
+\[
+T_{\mathrm{HAN}}(x)
+\approx
+\max\!\big(n\cdot \polylog(n),\, C^*(x)\big),
+\]
+or more explicitly,
+\[
+T_{\mathrm{HAN}}(x)
+=
+T_{\mathrm{read}}^{\mathrm{near\text{-}linear}}
++
+T_{\mathrm{coord}}^{\mathrm{sparse}}
++
+T_{\mathrm{solve}}^{\mathrm{near\text{-}intrinsic}}.
+\]
+
+The aspiration is to keep \(m_t\) small and localized most of the time, even when the external context size \(n\) is large.
+
+\section{Related Work}
+
+\subsection{Reasoning models and inference-time scaling}
+
+Current reasoning-model research already treats \emph{test-time compute} as a first-class axis. OpenAI’s official reasoning-model guide describes reasoning models as systems trained with reinforcement learning that \enquote{think before they answer}, producing a long internal chain of thought before responding \citep{openai_reasoning_guide}. Recent surveys likewise organize the field around inference-time scaling, reasoning efficiency, and the tradeoff between answer quality and test-time cost \citep{ma2025surveyreasoning}.
+
+This is the right baseline for HAN: HAN is best understood as a reasoning-system architecture, not merely as a replacement for one-shot pattern matching.
+
+\subsection{Long-context limitations}
+
+Even explicitly long-context language models can degrade when relevant information is buried in the middle of long inputs rather than near the boundaries. \citet{liu2024lostmiddle} show this clearly in multi-document QA and key-value retrieval settings. This matters here because HAN is partly motivated by the idea that relevant information often exists in the prompt/context but is not being efficiently discovered or conditionally organized.
+
+\subsection{Dense attention and its variants}
+
+FlashAttention demonstrates that exact dense attention can be made far more IO-efficient, but it remains an exact attention method and does not change the dense all-pairs interaction assumption \citep{dao2022flashattention}. Compressed or linear attention attacks the cost more directly but introduces the risk of losing fine-grained detail before its later relevance is known.
+
+\subsection{Multi-path and rollout-based reasoning}
+
+Self-consistency introduced the idea of sampling multiple reasoning paths and selecting the most consistent answer rather than trusting a single greedy chain \citep{wang2023selfconsistency}. DeepSeek-R1 further made RL-centered reasoning training a central public reference point and reported best-of-\(N\) or consensus-style evaluation with values such as \(8\), \(16\), and \(64\) on different reasoning benchmarks \citep{guo2025deepseekr1}.\footnote{In current literature, RL used to shape reasoning behavior is usually described as \emph{post-training} or \emph{reasoning fine-tuning}, even if functionally it may feel \enquote{pre-train-like} because it is building core capability rather than only polishing style. Using the standard terminology will make the note easier for readers to parse.}
+
+This supports a key design point in HAN: rollout count, branch count, and verification budget are part of the actual reasoning burden and should be modeled separately from raw context size.
+
+\subsection{How HAN differs}
+
+The closest neighboring traditions are long-context reasoning, test-time search, verifier-guided reasoning, and multi-agent systems. HAN differs in emphasis.
+
+It does not primarily seek to out-scale giant dense models on the same axis. Instead, it seeks to reduce dependence on resource-heavy capability formation by shifting more intelligence into test-time multiscale organization of weaker pre-formed agents.
+
+It also does not assume all useful structure can be compressed once and for all into a single running state. Instead, it aims to preserve exact detail locally, summarize across scales, and reconstruct only where the conditioned problem actually lives.
+
+\section{Empirical Direction}
+
+The immediate empirical direction is not to estimate the full information-theoretic objects exactly, but to use tractable proxies.
+
+A practical route is to define chunk- or node-level relevance scores via conditional loss reduction, compare neighborhood size before and after conditioning on a high-level summary, and ask whether a useful summary makes the relevance graph sparser while preserving task performance. This matches the broader trend in reasoning research toward using verifier scores, process supervision, self-consistency, or other tractable intermediate signals rather than relying only on final outcome labels \citep{wang2023selfconsistency, guo2025deepseekr1, ma2025surveyreasoning}.
+
+\bibliographystyle{plainnat}
+\begin{thebibliography}{99}
+
+\bibitem[Dao et~al.(2022)Dao, Fu, Ermon, Rudra, and R\'e]{dao2022flashattention}
+Tri Dao, Daniel Y. Fu, Stefano Ermon, Atri Rudra, and Christopher R\'e.
+\newblock Fast and Memory-Efficient Exact Attention with IO-Awareness.
+\newblock \emph{Advances in Neural Information Processing Systems}, 35, 2022.
+
+\bibitem[Guo et~al.(2025)Guo et~al.]{guo2025deepseekr1}
+Daya Guo et al.
+\newblock DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning.
+\newblock \emph{arXiv preprint arXiv:2501.12948}, 2025.
+
+\bibitem[Liu et~al.(2024)Liu, Lin, Hewitt, Paranjape, Bevilacqua, Petroni, and Liang]{liu2024lostmiddle}
+Nelson F. Liu, Kevin Lin, John Hewitt, Ashwin Paranjape, Michele Bevilacqua, Fabio Petroni, and Percy Liang.
+\newblock Lost in the Middle: How Language Models Use Long Contexts.
+\newblock \emph{Transactions of the Association for Computational Linguistics}, 12:157--173, 2024.
+
+\bibitem[Ma et~al.(2025)Ma et~al.]{ma2025surveyreasoning}
+Xinghan Ma et al.
+\newblock A Survey of Reasoning with Foundation Models.
+\newblock \emph{arXiv preprint arXiv:2504.02181}, 2025.
+
+\bibitem[OpenAI(2026)]{openai_reasoning_guide}
+OpenAI.
+\newblock Reasoning Models.
+\newblock OpenAI API Documentation, 2026.
+
+\bibitem[Wang et~al.(2023)Wang, Wei, Schuurmans, Le, Chi, Narang, Chowdhery, and Zhou]{wang2023selfconsistency}
+Xuezhi Wang, Jason Wei, Dale Schuurmans, Quoc Le, Ed Chi, Sharan Narang, Aakanksha Chowdhery, and Denny Zhou.
+\newblock Self-Consistency Improves Chain of Thought Reasoning in Language Models.
+\newblock \emph{International Conference on Learning Representations}, 2023.
+
+\end{thebibliography}
+
+\end{document}
