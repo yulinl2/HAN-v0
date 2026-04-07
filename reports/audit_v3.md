@@ -37,51 +37,47 @@ Results after Bug #4 fix (see below). Global Hash now has balanced labels.
 
 ## 3. Scientific Analysis
 
-### 3.1 Segmented Addition — Perfect Separation (Expected)
+### 3.0 Statistical Context
 
-All 4 models achieve 100% accuracy.  This is expected at small scale: with `chunk_size=4`, each chunk is a 4-bit addition — trivially learnable by any architecture.  The separation signal will emerge at **longer sequences** (length extrapolation), where flat models must attend over the entire input while HAN processes each chunk independently.
+With n=50 test examples, the 95% binomial CI at p=0.5 is **[0.361, 0.639]**. Accuracy must exceed **0.64** to reject the null hypothesis of random guessing. All results below are interpreted against this threshold. See `reports/train_time_implementation_report.md` for full analysis with figures.
 
-**Verdict:** Pipeline validated. Separation requires extrapolation splits (not yet tested).
+### 3.1 Segmented Addition — Solved by All Models
 
-### 3.2 Tree Parity — Chance Level (Expected at Small Scale)
+All 4 models achieve 100% accuracy. At this scale (4-bit chunks, 100 examples), this is trivially learnable. Loss curves reveal Flat converges fastest (test loss 0.001 by epoch 9) while Oracle-HTN converges slowest (test loss 0.030). The hierarchical inductive bias is overhead, not advantage, at this scale.
 
-All models at ~50% (chance).  XOR parity is notoriously hard to learn with gradient descent, especially with:
-- Only 100 training examples
-- 10 epochs
-- Small model capacity (d_model=32-64)
+**Verdict:** Pipeline validated. Task is only diagnostic under length extrapolation (not yet tested).
 
-This is consistent with known results: learning parity requires either (a) very large datasets, (b) specialised architectures, or (c) the model to discover the algebraic structure.  At scale, Oracle-HTN should separate because it receives the correct block boundaries, allowing the local agent to compute block parities in isolation.
+### 3.2 Tree Parity — Chance Level (All Models)
 
-**Verdict:** Expected result. Requires larger-scale experiments.
+All models at ~50%. Loss stuck at ~0.693 (binary CE at chance). Oracle-HTN's reported "best_test=0.58" is from epoch 0 (random init), not learned; by epoch 9 it drops to 0.46. XOR parity with 100 examples and 10 epochs is a known impossibility for gradient descent.
 
-### 3.3 Tree Formula — Mild Signal
+**Verdict:** Expected. Requires 1000+ examples, 50+ epochs.
 
-Flat+Auxiliary shows the best performance (0.60 test), Flat at 0.52, while HAN models are at chance (0.48).  This is likely because:
-- The flat models have more parameters (81-107K vs 24K for Oracle-HTN)
-- At small scale, more parameters = more memorisation capacity
-- Oracle-HTN's summary bottleneck (dim=16) may be too restrictive for small-data regime
+### 3.3 Tree Formula — Overfitting, Not Signal
 
-**Verdict:** Inconclusive at this scale. Parameter-count matching or larger data needed.
+Flat+Aux achieves 0.60 best test accuracy, but this is **within the chance CI (0.639 threshold)**. The Flat Transformer shows classic overfitting: train loss decreases (0.71→0.65) while test loss increases (0.73→0.80). Oracle-HTN and Learned-HTN stuck at 0.48.
 
-### 3.4 Sparse Certificate — Mild Signal
+**Verdict:** No statistically significant signal. Flat models memorise; HTN models underfit.
 
-Similar pattern to Tree Formula: Flat slightly ahead.  Again likely driven by parameter count disparity and small data.
+### 3.4 Sparse Certificate — HTN Underperforms
 
-**Verdict:** Inconclusive at this scale.
+All models within the chance CI. Oracle-HTN (0.54) and Learned-HTN (0.44) underperform flat models (0.56–0.58). The summary bottleneck (dim=16) is too restrictive for 488-token documents requiring multi-step certificate verification.
 
-### 3.5 Cross-Block Matching (Negative Control) — Correct
+**Verdict:** No signal. Summary bottleneck may need widening for this task.
 
-All models near chance (~0.54-0.58).  This is the expected result for a negative control: no model should achieve high accuracy because the task depends on a hidden global matching that cannot be decomposed locally.
+### 3.5 Cross-Block Matching (Negative Control) — Validated
+
+All models near chance (0.54–0.58). Notably, Flat+Aux collapses to 0.36 by epoch 9 — auxiliary supervision on non-decomposable tasks actively hurts. This is a useful negative result.
 
 **Verdict:** Negative control validated.
 
-### 3.6 Global Hash (Negative Control) — Correct (After Bug Fix)
+### 3.6 Global Hash (Negative Control) — Validated After Bug Fix
 
-All models at ~56% (near chance).  After fixing Bug #4 (degenerate labels), global_hash now has balanced labels (41% FALSE, 59% TRUE).  All models converge to near-chance accuracy, confirming that the globally-mixing hash function cannot be decomposed into local summaries.
+All models at ~0.56 (near majority class rate of 59% TRUE). After Bug #4 fix (`accept_set_size` 3→48), labels are balanced and no model can learn the globally-mixing hash.
 
-**Previous result (before fix):** All models at 96% — an artifact of majority-class prediction from `accept_set_size=3` with `modulus=97`.
+**Previous (before fix):** All at 96% via majority-class prediction.
 
-**Verdict:** Negative control validated after bug fix.
+**Verdict:** Negative control validated.
 
 ---
 
