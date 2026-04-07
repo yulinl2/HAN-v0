@@ -7,7 +7,7 @@ description: >
 generator:
   num_blocks: 8
   block_size: 8
-  interaction_rule: xor_match
+  interaction_rule: popcount_mod3
   reveal_matching: false
   distractor_ratio: 0.0
   seed: 42

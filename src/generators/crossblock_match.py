@@ -31,7 +31,7 @@ Given blocks b_1, ..., b_K and a hidden matching M = {(i_1, j_1), ...}:
 The interaction function is deliberately *non-linear* and
 *matching-dependent*:
 
-* ``xor_match`` — ``int((popcount(b_i) + popcount(b_j)) % 3 == 0)``.
+* ``popcount_mod3`` — ``int((popcount(b_i) + popcount(b_j)) % 3 == 0)``.
   This depends on the *joint* popcount of the paired blocks, which
   cannot be decomposed into independent per-block functions.
 * ``equality_match`` — ``int(b_i == b_j)``.  Requires exact comparison.
@@ -40,7 +40,7 @@ The interaction function is deliberately *non-linear* and
 
 Bug History
 -----------
-The original ``xor_match`` rule used ``sum(a_i XOR b_i) mod 2``, which
+The original XOR-based rule used ``sum(a_i XOR b_i) mod 2``, which
 is mathematically equivalent to ``XOR(all_bits)`` — completely
 independent of the matching.  This was caught during scientific
 validation testing and replaced with the popcount-mod-3 rule above.
@@ -82,7 +82,7 @@ class CrossBlockMatchConfig:
     block_size : int
         Number of bits per block.
     interaction_rule : str
-        How paired blocks interact: "xor_match" (popcount-mod-3),
+        How paired blocks interact: "popcount_mod3" (popcount-mod-3),
         "equality_match" (exact bit equality), "pair_hash" (non-linear
         rolling hash).
     reveal_matching : bool
@@ -97,7 +97,7 @@ class CrossBlockMatchConfig:
     """
     num_blocks: int = 8
     block_size: int = 8
-    interaction_rule: str = "xor_match"  # "xor_match", "equality_match", "pair_hash"
+    interaction_rule: str = "popcount_mod3"  # "popcount_mod3", "equality_match", "pair_hash"
     reveal_matching: bool = False
     distractor_ratio: float = 0.0
     seed: int = 42
@@ -132,7 +132,7 @@ class CrossBlockMatchGenerator(BaseGenerator):
         return pairs
 
     def _interaction(self, block_a: list[int], block_b: list[int], rule: str) -> int:
-        if rule == "xor_match":
+        if rule == "popcount_mod3":
             # Compare popcount parity of the two blocks — this is NOT
             # decomposable into a global linear function because it
             # depends on which specific blocks are paired.
@@ -262,7 +262,7 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--num-blocks", type=int, default=8)
     parser.add_argument("--block-size", type=int, default=8)
-    parser.add_argument("--interaction", type=str, default="xor_match")
+    parser.add_argument("--interaction", type=str, default="popcount_mod3")
     parser.add_argument("--reveal", action="store_true")
     args = parser.parse_args()
 

@@ -45,9 +45,10 @@ matching the computational structure.
 
 Accept Set
 ----------
-A small random subset of {0, ..., M-1} (default size 3) determines
-whether the final hash state maps to TRUE or FALSE.  The accept set is
-fixed per seed to ensure deterministic labels.
+A random subset of {0, ..., M-1} (default size 48, approximately M/2)
+determines whether the final hash state maps to TRUE or FALSE.  The
+accept set is fixed per seed to ensure deterministic labels.  The size
+should be roughly half the modulus for balanced TRUE/FALSE labels.
 
 Intermediate States
 -------------------

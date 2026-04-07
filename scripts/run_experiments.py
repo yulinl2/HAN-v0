@@ -32,7 +32,7 @@ from src.training.dataset import SimpleTokenizer, BenchmarkDataset, OracleHANDat
 from src.training.train import build_model, train_epoch, evaluate
 
 
-def generate_task_data(task_name, gen, n_train=200, n_test=100, seed=42):
+def generate_task_data(task_name, gen, n_train=100, n_test=50, seed=42):
     """Generate train/test data for a task."""
     train = gen.generate_dataset("train", n_train, base_seed=seed)
     test = gen.generate_dataset("test", n_test, base_seed=seed + 100000)
@@ -61,7 +61,7 @@ def generate_task_data(task_name, gen, n_train=200, n_test=100, seed=42):
 
 
 def run_model_experiment(model_type, train_data, test_data, tokenizer,
-                         model_config, n_epochs=15, batch_size=32, lr=1e-3):
+                         model_config, n_epochs=10, batch_size=32, lr=1e-3):
     """Train and evaluate a single model."""
     torch.set_num_threads(1)  # Prevent thread contention on CPU
     device = torch.device("cpu")
@@ -153,7 +153,7 @@ def main():
         },
         "crossblock_match": {
             "generator": CrossBlockMatchGenerator(CrossBlockMatchConfig(
-                num_blocks=8, block_size=8, interaction_rule="xor_match"
+                num_blocks=8, block_size=8, interaction_rule="popcount_mod3"
             ), seed=42),
             "type": "negative_control",
         },

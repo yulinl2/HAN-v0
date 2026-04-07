@@ -552,8 +552,8 @@ class TestCrossBlockMatch:
             assert gen.verify(ex), f"Verification failed for seed={seed}"
 
     # --- Interaction rules ---
-    def test_xor_match(self):
-        gen = self._gen(interaction_rule="xor_match")
+    def test_popcount_mod3(self):
+        gen = self._gen(interaction_rule="popcount_mod3")
         ds = gen.generate_dataset("test", 30, base_seed=0)
         for ex in ds:
             assert gen.verify(ex)
