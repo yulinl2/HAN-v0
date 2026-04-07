@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>HAN reasoning architecture diagrams</title>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; margin: 28px; line-height: 1.45; color: #1f2937; }
+h1 { margin-bottom: 0.2rem; }
+h2 { margin-top: 2rem; }
+.small { color: #4b5563; }
+.figure { margin: 28px 0 36px; }
+.figure img { max-width: 100%; border: 1px solid #d1d5db; border-radius: 8px; }
+.caption { margin-top: 10px; color: #374151; }
+pre { white-space: pre-wrap; background: #f8fafc; border: 1px solid #e5e7eb; padding: 14px; border-radius: 8px; overflow-wrap: anywhere; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+ul { margin-top: 0.3rem; }
+li { margin-bottom: 0.35rem; }
+blockquote { margin: 0.6rem 0; padding: 0.6rem 0.9rem; background: #f9fafb; border-left: 4px solid #c7d2fe; }
+</style>
+</head>
+<body>
+<h1>HAN reasoning architecture diagrams</h1>
+<p>📅 <i>Last modified: <code>Wednesday, March 18, 2026</code></i></p>
+<p class="small">This pack translates the current HAN framing into diagram-friendly figures. It separates <b>X</b>, <b>C</b>, and <b>m_t</b>; marks where training and inference costs live; shows how current reasoning mechanisms mainly affect <b>R</b>, <b>V</b>, <b>K</b>, or the trajectory of <b>m_t</b>; and compares HAN with EPO, GoalAct, HiPlan, and the broader “benefits &amp; limitations of inference-time scaling” lens.</p>
+
+<div class="figure">
+  <h2>1) X, C, m_t, and cost decomposition</h2>
+  <img src="figure1_x_c_mt_costs.png" alt="Figure 1: X, C, m_t, and where the costs live"/>
+  <div class="caption">
+    <b>Reading guide.</b> Use <code>n = |X| + |C|</code> as the problem-facing size, but use <code>m_t</code> for the active working footprint at step <code>t</code>.
+    The diagram highlights four inference-side bills: read/interact cost, rollout/search count <code>R</code>, verification cost <code>V</code>, and coordination cost <code>K</code>.
+  </div>
+</div>
+
+<div class="figure">
+  <h2>2) Where current reasoning mechanisms act</h2>
+  <img src="figure2_mechanisms.png" alt="Figure 2: where current reasoning mechanisms act"/>
+  <div class="caption">
+    <b>Reading guide.</b> Self-consistency mostly multiplies the number of traces; reflection often increases both retry count and memory length; ReAct/tool use grows context through environment feedback; verifier-guided search spends extra checking budget; hierarchy is interesting only if it changes which information becomes active in the first place.
+  </div>
+</div>
+
+<div class="figure">
+  <h2>3) Three motivating examples</h2>
+  <img src="figure3_motivating_examples.png" alt="Figure 3: three motivating examples"/>
+  <div class="caption">
+    <b>Panel A:</b> huge context, tiny relevant subset.<br/>
+    <b>Panel B:</b> tiny prompt, but substantial hidden search / world-model burden.<br/>
+    <b>Panel C:</b> human reading works better after a topic preview because a coarse latent frame makes later local checks cheaper and sparser.
+  </div>
+</div>
+
+<div class="figure">
+  <h2>4) Nearby hierarchical agent papers vs HAN</h2>
+  <img src="figure4_comparables.png" alt="Figure 4: nearby hierarchical agent papers vs HAN"/>
+  <div class="caption">
+    <b>EPO:</b> fixed two-level embodied hierarchy with preference-based training from environment feedback.<br/>
+    <b>GoalAct:</b> continuously updated global plan plus hierarchical skill execution.<br/>
+    <b>HiPlan:</b> offline milestone library with online global milestone guides and local step-wise hints.<br/>
+    <b>HAN:</b> the sharper target is learned routing and conditional sparsifiability, not “hierarchy” in the vague sense.<br/>
+    <b>Benefits &amp; limitations paper:</b> not an architecture; useful as a legend for repeated calls, feedback, verifier strength, and uneven returns to extra inference compute.
+  </div>
+</div>
+
+<h2>Suggested narration for each figure</h2>
+<blockquote>
+Figure 1 says that <b>X</b> and <b>C</b> define how much information the task presents, but <b>m_t</b> defines how much must be jointly active right now. That distinction matters because flat dense attention pays roughly in the size of the active workspace, not merely the prompt header.
+</blockquote>
+<blockquote>
+Figure 2 says that many current tricks improve reasoning by paying more <b>R</b> or more <b>V</b>, while HAN is aiming at a different lever: shrinking or localizing <b>m_t</b> through better summaries, routing, and selective reconstruction.
+</blockquote>
+<blockquote>
+Figure 3 says the motivating examples are genuinely different. “Needle in a haystack” is mostly about relevance localization; the short “walk to the car wash” style question is about hidden search / world-model burden despite tiny <b>X</b>; and the reading analogy is about top-down conditioning, not just blind filtering.
+</blockquote>
+<blockquote>
+Figure 4 says that several nearby papers already use hierarchy, but the object of hierarchy differs. EPO fixes a 2-level decomposition for embodied control, GoalAct maintains a global plan over high-level skills, HiPlan retrieves milestone-level guidance from demonstrations, while HAN is aiming at adaptive learned coordination that changes the active dependency graph itself.
+</blockquote>
+
+<h2>Nanobanana prompt pack</h2>
+<p class="small">These are written to be copy-paste friendly. Each one asks for a clean academic infographic rather than a flashy poster.</p>
+
+<h3>Prompt A — X, C, m_t, and cost decomposition</h3>
+<pre>Clean academic systems diagram, white background, subtle pastel boxes, black labels, high readability. Show two horizontal bands: TRAINING / CAPABILITY FORMATION on top, INFERENCE / TEST-TIME REASONING below. In the training band, draw three boxes connected left-to-right: “Base model formation: pretraining + post-training / RL”, “Reasoning-tuning: longer traces, backtracking, verifier use”, “HAN learnables: router / scheduler / editor”. In the inference band, show X = prompt/question and C = external context on the left, both feeding into a central box labeled m_t = visible subset of X and C + working memory / summaries + generated trace / CoT + tool outputs. Then arrow to “Current step: attend / retrieve / act / verify / write”, then arrow to “Output / state update”, with a feedback loop back to m_t labeled “state update creates m_(t+1)”. At the bottom, add four cost boxes: “Read / interact: flat attention ≈ O(m_t^2)”, “Rollout R: parallel tries, branches, retries”, “Verification V: tests, critics, consistency”, “Coordination K: message passing, merge / route tax”. Style: clean conference-paper figure, not decorative, no 3D, no dark background.</pre>
+
+<h3>Prompt B — where current reasoning mechanisms act</h3>
+<pre>Clean academic infographic with a central reasoning loop. In the center, stack three boxes vertically: “Current workspace m_t + local plan / draft”, “Reason / act / call tool / write candidate”, “Feedback / score / observation / test result”. Around the loop, place five method boxes with colored arrows to the loop: 1) “Self-consistency / best-of-N: sample multiple traces, aggregate answers” with note “main effect: increases R”; 2) “Reflection / Reflexion-style retry: write memory, try again” with note “main effect: increases R and often memory length”; 3) “ReAct / tool use: interleave reasoning with environment calls” with note “adds observations to context, can reduce solve burden but adds I/O”; 4) “Verifier-guided search: critic / tester / oracle prune bad branches” with note “increases verification budget V, may reduce wasted search”; 5) “HAN target behavior: learned routing + summaries + local exact workspaces” with note “tries to keep most m_t small”. White background, thin arrows, compact explanatory labels, academic figure style.</pre>
+
+<h3>Prompt C — three motivating examples</h3>
+<pre>Three-panel academic figure, each panel boxed and titled. Panel A title: “Needle in a haystack”. Show small X feeding into huge C with a tiny red needle hidden inside; below it, compare “Flat / dense path: m_t grows toward full C or compression may lose the needle” versus “HAN-style path: coarse locate → small exact local workspace”. Panel B title: “Short query, hidden solve burden”. Show tiny X and little initial C at top, then below list hidden burdens: map/location lookup, hours/feasibility, route safety/distance, decision rule/tradeoff, and a final green box “better structure: split lookup / plan / evaluate / merge”. Panel C title: “Human reading analogy”. Show a long paper or chapter at top, a purple box “Topic preview Z: summary / roadmap” beneath it, then arrows down to three local passages. Include caption idea that preview Z acts like a compressed prior that narrows which interactions deserve close reading. Style: sparse, readable, conference-style infographic.</pre>
+
+<h3>Prompt D — nearby papers vs HAN</h3>
+<pre>Wide comparison chart with five vertical columns, clean academic style. Column 1: EPO — boxes stacked “high-level subgoal model” → “low-level action model” → “reward model + EPO training” → “fixed 2-level embodied hierarchy”. Column 2: GoalAct — “continuously updated global plan” → “skills: search / code / write / other” → “plan-maintenance + skill selection”. Column 3: HiPlan — “offline milestone library” → “global milestone guide” → “local step-wise hints” → “retrieval-based dual guidance”. Column 4: HAN — “coarse summary z_l” → “learned router / scheduler” → “local exact workspaces” → “merge / re-expand” → “aim: shrink active m_t”. Column 5: “Benefits & Limitations” — notes “not an architecture”, “independent runs / sequential feedback / verifier help”, “legend for R, V, feedback axes”, “more calls help unevenly”. Use pastel headers, thin borders, generous spacing, readable typography, no logo clutter.</pre>
+
+<h3>Prompt E — all-in-one poster</h3>
+<pre>Single-page academic poster on white background titled “Reasoning architecture: X, C, m_t, and hierarchical coordination”. Top-left: the X/C/m_t cost diagram. Top-right: the current reasoning mechanisms loop showing self-consistency, reflection, ReAct, verifier-guided search, and HAN. Bottom-left: the three motivating examples (needle in a haystack, short query with hidden solve burden, human reading analogy). Bottom-right: comparison table for EPO, GoalAct, HiPlan, HAN, and the broader inference-time-scaling benefits/limitations lens. Use consistent pastel palette, black text, conference-paper visual style, clearly labeled arrows, no excessive ornamentation, high information density but still readable.</pre>
+
+<h2>Source notes behind the comparison</h2>
+<ul>
+  <li><b>EPO</b>: hierarchical embodied agent with a high-level subgoal module and a low-level action module, trained using a reward model from environment feedback and Environment Preference Optimization.</li>
+  <li><b>GoalAct</b>: continuously maintained global plan plus hierarchical execution over high-level skills such as searching, coding, writing, and other skills.</li>
+  <li><b>HiPlan</b>: milestone library from demonstrations, then online retrieval for a global milestone action guide and local step-wise hints.</li>
+  <li><b>Inference-time scaling paper</b>: repeated calls can be independent or sequential with feedback, and gains vary by task; more tokens alone do not guarantee higher accuracy.</li>
+</ul>
+</body>
+</html>
