@@ -48,12 +48,20 @@ summaries alone.  To test this cleanly, the benchmark provides:
   entangled information that *cannot* be summarised locally (Cross-Block
   Random Matching, Global Pseudohash).
 
-By comparing HAN architectures (Oracle-HAN with ground-truth segment
-boundaries, Learned-HAN with soft routing) against flat baselines (plain
-Flat Transformer, Flat Transformer + Intermediate Supervision) across all
+By comparing HTN architectures (Oracle-HTN with ground-truth segment
+boundaries, Learned-HTN with soft routing) against flat baselines (plain
+Flat Transformer, Flat Transformer + Auxiliary Supervision) across all
 six families, the benchmark measures whether the hierarchical inductive
 bias helps exactly where compositional structure exists and does not
 artificially help where it does not.
+
+Terminology Note
+~~~~~~~~~~~~~~~~
+The hierarchical models in this package are **HTN** (Hierarchical
+Transformer Network) variants — train-time, end-to-end neural
+architectures.  They are *not* HAN (Hierarchical Agentic Network),
+which is a test-time coordination regime over frozen atomic agents.
+HTN serves as a proxy to test one prediction of the HAN theory.
 
 Key transition being measured: from raw-input sensitivity to summary-space
 sensitivity.  In the favourable regime, hierarchy does not magically solve

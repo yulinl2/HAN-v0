@@ -28,7 +28,7 @@ This implementation is a **train-time, end-to-end neural network benchmark** for
 - Receives: flat token sequence + intermediate target labels (block parities, carry bits, etc.)
 - Purpose: tests whether *supervision signal alone* (without architectural decomposition) closes the gap
 
-#### Oracle-HAN
+#### Oracle-HTN
 - Two-level: shared LocalAgent (2-layer transformer, d_model=32) → summary bottleneck (dim=16) → GlobalAggregator (2-layer transformer, d_model=32)
 - LocalAgent is weight-shared across all segments
 - **24,372 parameters** (smallest model)
@@ -36,7 +36,7 @@ This implementation is a **train-time, end-to-end neural network benchmark** for
 - Loss: `main_CE + 0.5 * local_CE` on per-segment ground-truth labels
 - Purpose: upper bound for hierarchical advantage — given perfect routing, does the architecture help?
 
-#### Learned-HAN
+#### Learned-HTN
 - LearnedSegmenter (2-layer transformer, d_model=64) → Gumbel-softmax soft assignment → weighted pooling → summary network → GlobalAggregator
 - Learns routing, summarisation, and aggregation end-to-end
 - **63,452 parameters**
@@ -75,7 +75,7 @@ This implementation is a **train-time, end-to-end neural network benchmark** for
 
 ### 2.1 Best Test Accuracy
 
-| Task | Flat | Flat+Aux | Oracle-HAN | Learned-HAN |
+| Task | Flat | Flat+Aux | Oracle-HTN | Learned-HTN |
 |------|------|----------|------------|-------------|
 | tree_parity | 0.50 | 0.50 | **0.58** | 0.50 |
 | segmented_addition | **1.00** | **1.00** | **1.00** | **1.00** |
@@ -86,7 +86,7 @@ This implementation is a **train-time, end-to-end neural network benchmark** for
 
 ### 2.2 Final Train Accuracy
 
-| Task | Flat | Flat+Aux | Oracle-HAN | Learned-HAN |
+| Task | Flat | Flat+Aux | Oracle-HTN | Learned-HTN |
 |------|------|----------|------------|-------------|
 | tree_parity | 0.53 | 0.48 | 0.55 | 0.55 |
 | segmented_addition | **1.00** | **1.00** | **1.00** | **1.00** |
@@ -99,8 +99,8 @@ This implementation is a **train-time, end-to-end neural network benchmark** for
 
 | Model | Parameters | Relative |
 |-------|-----------|----------|
-| Oracle-HAN | 24,372 | 1.0× |
-| Learned-HAN | 63,452 | 2.6× |
+| Oracle-HTN | 24,372 | 1.0× |
+| Learned-HTN | 63,452 | 2.6× |
 | Flat Transformer | 80,962 | 3.3× |
 | Flat+Auxiliary | 106,692 | 4.4× |
 
@@ -113,27 +113,27 @@ This implementation is a **train-time, end-to-end neural network benchmark** for
 **Segmented Addition — Trivially solved by all models.**
 At chunk_size=4 with 100 training examples, this is a memorisation task.  Every model achieves 100%.  The task only becomes diagnostic under length extrapolation (longer sequences with more carry propagation), which was not tested.
 
-**Tree Parity — Only Oracle-HAN shows a signal (0.58 vs 0.50).**
-This is the one result that directionally supports the HAN hypothesis at small scale.  Oracle-HAN, which receives the correct block boundaries and per-block parity supervision, starts learning the structure.  All other models remain at chance.  XOR parity is known to be hard for gradient descent without either (a) very large datasets or (b) the correct inductive bias.
+**Tree Parity — Only Oracle-HTN shows a signal (0.58 vs 0.50).**
+This is the one result that directionally supports the HAN hypothesis at small scale.  Oracle-HTN, which receives the correct block boundaries and per-block parity supervision, starts learning the structure.  All other models remain at chance.  XOR parity is known to be hard for gradient descent without either (a) very large datasets or (b) the correct inductive bias.
 
 **Tree Formula and Sparse Certificate — Flat models slightly ahead.**
-The flat models (0.52-0.60) outperform HAN models (0.44-0.54).  This is a parameter-count artifact: Flat Transformer has 3.3× more parameters than Oracle-HAN.  At 100 training examples, more parameters = more memorisation capacity.  The HAN advantage (if any) would emerge at scale, particularly under extrapolation.
+The flat models (0.52-0.60) outperform HAN models (0.44-0.54).  This is a parameter-count artifact: Flat Transformer has 3.3× more parameters than Oracle-HTN.  At 100 training examples, more parameters = more memorisation capacity.  The HAN advantage (if any) would emerge at scale, particularly under extrapolation.
 
 **Negative Controls — All models near chance.**
 Cross-Block Match (0.54-0.58) and Global Hash (0.56) confirm that no model can solve globally-entangled tasks.  This validates the negative controls.
 
 ### 3.2 What the Results Do NOT Show
 
-1. **No separation signal on 4 of 4 positive tasks** (tree_parity has a weak directional signal only for Oracle-HAN)
+1. **No separation signal on 4 of 4 positive tasks** (tree_parity has a weak directional signal only for Oracle-HTN)
 2. **No evidence for or against length extrapolation** (not tested)
-3. **No evidence for Learned-HAN** — it never outperforms the flat baseline on any task
-4. **No meaningful comparison between Oracle-HAN and Flat** due to 3.3× parameter disparity
+3. **No evidence for Learned-HTN** — it never outperforms the flat baseline on any task
+4. **No meaningful comparison between Oracle-HTN and Flat** due to 3.3× parameter disparity
 
 ### 3.3 Confounds and Limitations
 
 | Confound | Impact | Mitigation Needed |
 |----------|--------|--------------------|
-| Parameter count mismatch | Oracle-HAN (24K) vs Flat (81K) makes accuracy comparison unfair | Scale Oracle-HAN dimensions to match |
+| Parameter count mismatch | Oracle-HTN (24K) vs Flat (81K) makes accuracy comparison unfair | Scale Oracle-HTN dimensions to match |
 | Tiny dataset (100 train) | All models underfit; memorisation dominates | 1000+ examples per task |
 | Too few epochs (10) | Insufficient for hard tasks (parity, tree formula) | 50+ epochs |
 | IID only | The oracle docs emphasise extrapolation as the key test | Run length/noise/structure extrapolation splits |
@@ -183,7 +183,7 @@ The oracle documents (main.tex, ROADMAP.md) describe HAN as a **test-time coordi
 | Oracle Docs Component | Test-Time Target | Train-Time Proxy |
 |----------------------|------------------|------------------|
 | **Atomic agents** | Frozen LLM/tool instances with pre-existing competence | Randomly-initialised transformers that learn from scratch |
-| **Router** | Learned policy that assigns tokens/sub-tasks to agents | Gumbel-softmax segment assignment (LearnedHAN) or oracle boundaries (OracleHAN) |
+| **Router** | Learned policy that assigns tokens/sub-tasks to agents | Gumbel-softmax segment assignment (LearnedHTN) or oracle boundaries (OracleHTN) |
 | **Scheduler** | Learned policy for execution order | Implicit in fixed 2-level architecture (local first, then global) |
 | **Verifier** | Local checker that validates summaries | `generator.verify()` at data-generation time only; not used during model training/inference |
 | **Top-down phase** | "Start with loose summary → branch → stage sequential children" | Not present; architecture is fixed bottom-up only |
@@ -236,7 +236,7 @@ The aspiration is to keep $m_t$ small and localised — to reduce the *computati
 - Whether the task decomposition is valid (do local summaries suffice?)
 - Whether the architectural bottleneck is diagnostic (does forcing compression through summary_dim help or hurt?)
 - Whether the qualitative pattern holds (positive > negative for HAN advantage)
-- Whether oracle boundaries matter (Oracle-HAN vs Learned-HAN gap)
+- Whether oracle boundaries matter (Oracle-HTN vs Learned-HTN gap)
 
 **CANNOT tell us:**
 - Whether HAN reduces test-time overhead relative to flat processing
@@ -255,8 +255,8 @@ The aspiration is to keep $m_t$ small and localised — to reduce the *computati
 | Prediction of Oracle Docs | Evidence from This Implementation |
 |--------------------------|----------------------------------|
 | "Flat models should degrade with longer inputs" (ROADMAP line 173-174) | **Not tested.** Only IID splits run. |
-| "Oracle-HAN should be strong" (ROADMAP line 175) | **Weak.** Oracle-HAN shows a small signal on tree_parity only (0.58). Confounded by parameter mismatch. |
-| "Learned-HAN should help if it recovers the correct summary type" (ROADMAP line 176) | **No evidence.** Learned-HAN never outperforms flat baseline. |
+| "Oracle-HTN should be strong" (ROADMAP line 175) | **Weak.** Oracle-HTN shows a small signal on tree_parity only (0.58). Confounded by parameter mismatch. |
+| "Learned-HTN should help if it recovers the correct summary type" (ROADMAP line 176) | **No evidence.** Learned-HTN never outperforms flat baseline. |
 | "Hierarchy should lose advantage on no-summary controls" (ROADMAP line 299) | **Supported.** All models near chance on both negative controls. |
 | "The clearest separation appears under extrapolation" (ROADMAP line 496) | **Not tested.** |
 | HAN reduces active working footprint $m_t$ (main.tex line 275) | **Not measured.** |
@@ -271,7 +271,7 @@ The aspiration is to keep $m_t$ small and localised — to reduce the *computati
 | **No computational cost metrics** | High | The overhead target ($T_{\text{HAN}}$) is about efficiency, not just accuracy. |
 | **No lateral coordination** | Medium | Segments are processed independently; no sibling communication. |
 | **No extrapolation testing** | Medium | Generator support exists but experiment script only runs IID. |
-| **Parameter count mismatch** | Medium | Oracle-HAN has 3.3× fewer params than Flat, confounding accuracy comparisons. |
+| **Parameter count mismatch** | Medium | Oracle-HTN has 3.3× fewer params than Flat, confounding accuracy comparisons. |
 | **Fixed 2-level hierarchy** | Medium | Oracle docs describe arbitrary depth; implementation has exactly two levels. |
 | **No downward adjustment** | Medium | Information flows upward only; global aggregator never refines local processing. |
 
@@ -281,7 +281,7 @@ The aspiration is to keep $m_t$ small and localised — to reduce the *computati
 1. Scale up: 1000+ examples, 50+ epochs, parameter-matched models
 2. Run all four split types (IID, length, noise, structure extrapolation)
 3. Add $m_t$-related efficiency metrics (attention entropy, FLOPs per example)
-4. Fix Learned-HAN: the current version may need routing supervision or curriculum learning to discover segmentation
+4. Fix Learned-HTN: the current version may need routing supervision or curriculum learning to discover segmentation
 
 **To build toward test-time HAN (Prototype track):**
 1. Replace learned-from-scratch atoms with frozen pre-trained LM components
@@ -299,7 +299,7 @@ This train-time implementation successfully:
 - Validates the benchmark infrastructure (6 tasks, 4 models, 259 tests, all passing)
 - Confirms negative controls work (globally-entangled tasks stay at chance)
 - Finds and fixes 4 bugs in the generators
-- Shows a directional signal for Oracle-HAN on tree_parity
+- Shows a directional signal for Oracle-HTN on tree_parity
 
 It does not yet:
 - Demonstrate the separation predicted by the oracle docs (needs scale + extrapolation)

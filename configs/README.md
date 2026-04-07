@@ -22,7 +22,7 @@ Each YAML file contains:
 - `description` — Human-readable task description
 - `generator` — Default generator parameters
 - `splits` — IID, length extrapolation, noise extrapolation, structure extrapolation
-- `model` — Per-model hyperparameters (flat_transformer, flat_intermediate, han_oracle, han_learned)
+- `model` — Per-model hyperparameters (flat_transformer, flat_intermediate, htn_oracle, htn_learned)
 - `training` — Epochs, batch size, learning rate, scheduler
 
 ## Split Types

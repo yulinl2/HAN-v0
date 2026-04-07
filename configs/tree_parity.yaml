@@ -60,7 +60,7 @@ model:
     num_intermediate_slots: 8
     intermediate_loss_weight: 0.5
 
-  han_oracle:
+  htn_oracle:
     local_d_model: 64
     local_nhead: 2
     local_num_layers: 2
@@ -70,7 +70,7 @@ model:
     global_num_layers: 2
     max_segments: 32
 
-  han_learned:
+  htn_learned:
     d_model: 128
     nhead: 4
     num_layers: 2

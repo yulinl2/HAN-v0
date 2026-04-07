@@ -13,7 +13,7 @@ import torch
 
 from src.generators.tree_parity import TreeParityGenerator
 from src.generators.crossblock_match import CrossBlockMatchGenerator
-from src.training.dataset import SimpleTokenizer, BenchmarkDataset, OracleHANDataset
+from src.training.dataset import SimpleTokenizer, BenchmarkDataset, OracleHTNDataset
 from src.training.train import build_model, train_epoch, evaluate
 
 
@@ -39,13 +39,13 @@ class TestBuildModel:
                                                "nhead": 2, "num_layers": 1})
         assert m is not None
 
-    def test_han_oracle(self):
-        m = build_model("han_oracle", {"vocab_size": 64, "local_d_model": 32,
+    def test_htn_oracle(self):
+        m = build_model("htn_oracle", {"vocab_size": 64, "local_d_model": 32,
                                         "summary_dim": 16, "global_d_model": 32})
         assert m is not None
 
-    def test_han_learned(self):
-        m = build_model("han_learned", {"vocab_size": 64, "d_model": 32,
+    def test_htn_learned(self):
+        m = build_model("htn_learned", {"vocab_size": 64, "d_model": 32,
                                          "nhead": 2, "num_layers": 1,
                                          "summary_dim": 16, "max_segments": 4})
         assert m is not None
@@ -85,32 +85,32 @@ class TestTrainEpoch:
         metrics = train_epoch(model, loader, opt, torch.device("cpu"), "flat_intermediate")
         assert metrics["loss"] > 0
 
-    def test_han_oracle_one_epoch(self, tiny_tree_parity_data):
+    def test_htn_oracle_one_epoch(self, tiny_tree_parity_data):
         train_exs, _, tok = tiny_tree_parity_data
-        ds = OracleHANDataset(train_exs, tok, max_seg_len=32, max_segments=8)
+        ds = OracleHTNDataset(train_exs, tok, max_seg_len=32, max_segments=8)
         loader = torch.utils.data.DataLoader(ds, batch_size=8, shuffle=True)
-        model = build_model("han_oracle", {
+        model = build_model("htn_oracle", {
             "vocab_size": tok.vocab_size, "local_d_model": 32, "local_nhead": 2,
             "local_num_layers": 1, "summary_dim": 16,
             "global_d_model": 32, "global_nhead": 2, "global_num_layers": 1,
             "max_local_len": 32, "max_segments": 8,
         })
         opt = torch.optim.Adam(model.parameters(), lr=1e-3)
-        metrics = train_epoch(model, loader, opt, torch.device("cpu"), "han_oracle")
+        metrics = train_epoch(model, loader, opt, torch.device("cpu"), "htn_oracle")
         assert metrics["loss"] > 0
 
-    def test_han_learned_one_epoch(self, tiny_tree_parity_data):
+    def test_htn_learned_one_epoch(self, tiny_tree_parity_data):
         train_exs, _, tok = tiny_tree_parity_data
         ds = BenchmarkDataset(train_exs, tok, max_len=64)
         loader = torch.utils.data.DataLoader(ds, batch_size=8, shuffle=True)
-        model = build_model("han_learned", {
+        model = build_model("htn_learned", {
             "vocab_size": tok.vocab_size, "d_model": 32, "nhead": 2,
             "num_layers": 1, "summary_dim": 16, "max_segments": 4,
             "global_d_model": 32, "global_nhead": 2, "global_num_layers": 1,
             "max_len": 64,
         })
         opt = torch.optim.Adam(model.parameters(), lr=1e-3)
-        metrics = train_epoch(model, loader, opt, torch.device("cpu"), "han_learned")
+        metrics = train_epoch(model, loader, opt, torch.device("cpu"), "htn_learned")
         assert metrics["loss"] > 0
 
 
@@ -130,15 +130,15 @@ class TestEvaluate:
 
     def test_evaluate_oracle_han(self, tiny_tree_parity_data):
         _, test_exs, tok = tiny_tree_parity_data
-        ds = OracleHANDataset(test_exs, tok, max_seg_len=32, max_segments=8)
+        ds = OracleHTNDataset(test_exs, tok, max_seg_len=32, max_segments=8)
         loader = torch.utils.data.DataLoader(ds, batch_size=8)
-        model = build_model("han_oracle", {
+        model = build_model("htn_oracle", {
             "vocab_size": tok.vocab_size, "local_d_model": 32, "local_nhead": 2,
             "local_num_layers": 1, "summary_dim": 16,
             "global_d_model": 32, "global_nhead": 2, "global_num_layers": 1,
             "max_local_len": 32, "max_segments": 8,
         })
-        metrics = evaluate(model, loader, torch.device("cpu"), "han_oracle")
+        metrics = evaluate(model, loader, torch.device("cpu"), "htn_oracle")
         assert 0 <= metrics["accuracy"] <= 1
 
 

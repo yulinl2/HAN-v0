@@ -8,7 +8,7 @@ final answer right.
 
 Routing Accuracy
 ~~~~~~~~~~~~~~~~
-For Learned-HAN, we compare the model's soft segment assignments against
+For Learned-HTN, we compare the model's soft segment assignments against
 the oracle segment boundaries.  Since segment IDs are arbitrary (the
 model might label block 0 as "segment 3"), we find the best permutation
 alignment before computing accuracy:

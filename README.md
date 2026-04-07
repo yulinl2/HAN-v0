@@ -48,7 +48,7 @@ Every task family uses a unified protocol:
 
 **Splits:** IID, length extrapolation, noise extrapolation, structure extrapolation
 
-**Baselines:** Flat Transformer, Flat + Intermediate Supervision, Oracle-HAN, Learned-HAN
+**Baselines:** Flat Transformer, Flat + Intermediate Supervision, Oracle-HTN, Learned-HTN
 
 **Metrics:** Accuracy, length-extrapolation accuracy, sample efficiency, noise robustness, perturbation sensitivity, intermediate-state accuracy
 

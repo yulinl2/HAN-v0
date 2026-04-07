@@ -58,8 +58,8 @@ class PositionalEncoding(nn.Module):
 
     Pre-computes a (1, max_len, d_model) buffer of sine/cosine position
     embeddings that is added to the token embeddings.  Not learned;
-    shared across all models that import this module (Oracle-HAN's
-    LocalAgent and GlobalAggregator, LearnedHAN's segmenter).
+    shared across all models that import this module (Oracle-HTN's
+    LocalAgent and GlobalAggregator, LearnedHTN's segmenter).
     """
 
     def __init__(self, d_model: int, max_len: int = 4096, dropout: float = 0.1):

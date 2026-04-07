@@ -11,12 +11,12 @@ Records architectural decisions made during implementation, including alternativ
 **Date:** 2026-04-06
 
 ### Context
-Each benchmark example must serve multiple consumers: models (input/target), Oracle-HAN (segment boundaries), verifiers (re-derivation data), and analysis scripts (structured data).
+Each benchmark example must serve multiple consumers: models (input/target), Oracle-HTN (segment boundaries), verifiers (re-derivation data), and analysis scripts (structured data).
 
 ### Decision
 Use a single `Example` dataclass with separate dict fields for each consumer:
 - `input_text` / `target` → models
-- `oracle_structure` → Oracle-HAN
+- `oracle_structure` → Oracle-HTN
 - `verifier_info` → verification
 - `intermediate_targets` → intermediate supervision
 - `raw_structured_input` → analysis
@@ -62,7 +62,7 @@ Use newline-delimited JSON (JSONL): one `Example` per line.
 **Date:** 2026-04-06
 
 ### Context
-Oracle-HAN processes each segment with a local transformer.  Should each segment type get its own weights?
+Oracle-HTN processes each segment with a local transformer.  Should each segment type get its own weights?
 
 ### Decision
 All segments share a single LocalAgent with shared weights.
@@ -105,7 +105,7 @@ The benchmark tasks use controlled vocabularies (R0, R1, D0, D1, region/block ma
 **Date:** 2026-04-06
 
 ### Context
-The LocalAgent in Oracle-HAN and Learned-HAN must produce a fixed-size summary.  How large should the summary be?
+The LocalAgent in Oracle-HTN and Learned-HTN must produce a fixed-size summary.  How large should the summary be?
 
 ### Decision
 Default `summary_dim=32`.  Configurable via model config.
@@ -124,7 +124,7 @@ Default `summary_dim=32`.  Configurable via model config.
 **Date:** 2026-04-06
 
 ### Context
-FlatTransformerIntermediate and Oracle-HAN both support auxiliary losses on intermediate predictions.
+FlatTransformerIntermediate and Oracle-HTN both support auxiliary losses on intermediate predictions.
 
 ### Decision
 Fixed weight of 0.5 for auxiliary losses: `total_loss = main_loss + 0.5 * aux_loss`.

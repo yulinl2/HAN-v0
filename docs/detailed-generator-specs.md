@@ -19,7 +19,7 @@ The repo should support:
 - reproducible data generation
 - IID and extrapolation splits
 - flat vs hierarchical baselines
-- oracle-HAN and learned-HAN modes
+- Oracle-HTN and Learned-HTN modes
 - unified metrics and plotting
 
 ---
@@ -58,7 +58,7 @@ Where:
 - `input_text` is the natural-language or semi-structured prompt
 - `target` is the final answer
 - `intermediate_targets` stores local summaries or intermediate states if available
-- `oracle_structure` stores block/tree/document grouping for oracle-HAN
+- `oracle_structure` stores block/tree/document grouping for Oracle-HTN
 - `verifier_info` stores any exact verifier-related info
 - `raw_structured_input` stores the original machine-readable problem instance
 
@@ -92,10 +92,10 @@ Reads entire input and predicts final answer.
 ## Flat Transformer + Intermediate Supervision
 Flat architecture, but optionally trained to emit or match intermediate states.
 
-## Oracle-HAN
+## Oracle-HTN
 True decomposition is exposed. Local agents receive correct partitions. Global aggregator receives correct local summary types.
 
-## Learned-HAN
+## Learned-HTN
 Model must learn local routing, local summary formation, and aggregation.
 
 Optional:
@@ -242,7 +242,7 @@ Return only the final bit.
 1
 ```
 
-## Oracle-HAN Interface
+## Oracle-HTN Interface
 
 ### Local Agent Input
 
@@ -302,8 +302,8 @@ Exact verifier should recompute parity from the known relevant symbols.
 
 - flat model does okay IID
 - flat model degrades on long/noisy inputs
-- oracle-HAN is much more robust
-- learned-HAN helps if it learns the right summary type
+- Oracle-HTN is much more robust
+- Learned-HTN helps if it learns the right summary type
 
 ---
 
@@ -407,7 +407,7 @@ B: 01101101
 Return the exact binary sum.
 ```
 
-## Oracle-HAN Interface
+## Oracle-HTN Interface
 
 ### Local Agent Input
 
@@ -466,7 +466,7 @@ Exact verifier recomputes binary addition and carry transitions.
 - flat models often learn short addition
 - longer lengths and heavy-carry inputs expose failures
 - explicit state-passing should help strongly
-- oracle-HAN should scale better with length
+- Oracle-HTN should scale better with length
 
 ---
 
@@ -565,7 +565,7 @@ Node6 = 1
 Return only the value of Node7.
 ```
 
-## Oracle-HAN Interface
+## Oracle-HTN Interface
 
 ### Local Agent Input
 
@@ -626,7 +626,7 @@ Exact recursive evaluator over the tree.
 
 - low-sensitivity gate mixes may be easier for flat models
 - XOR-heavy or deeper formulas should favor hierarchy more
-- oracle-HAN should be very strong when structure is exposed
+- Oracle-HTN should be very strong when structure is exposed
 
 ---
 
@@ -769,7 +769,7 @@ TRUE
 }
 ```
 
-## Oracle-HAN Interface
+## Oracle-HTN Interface
 
 ### Local Agent Input
 
@@ -900,11 +900,11 @@ For the hardest version, hidden pairing is not explicitly revealed in text.
 
 Local summaries are not closed under composition unless the matching structure is known.
 
-### Oracle-HAN Interface
+### Oracle-HTN Interface
 
 Only oracle mode gets access to pairing structure.
 
-If even oracle-HAN does not help much, that is informative.
+If even Oracle-HTN does not help much, that is informative.
 
 ---
 
@@ -968,7 +968,7 @@ Return TRUE if final state is in {4, 19, 23}; else FALSE.
 
 Any local summary is usually insufficient unless it preserves nearly the full global state.
 
-### Oracle-HAN Interface
+### Oracle-HTN Interface
 
 Local agents may summarize chunks, but unless they preserve exact transition structure, information loss is fatal.
 
@@ -1038,8 +1038,8 @@ han-separation-bench/
     models/
       flat_transformer.py
       flat_intermediate.py
-      han_oracle.py
-      han_learned.py
+      htn_oracle.py
+      htn_learned.py
     metrics/
       accuracy.py
       sensitivity.py
@@ -1087,8 +1087,8 @@ For every task:
 - implement baselines:
   - flat transformer
   - flat transformer with intermediate supervision
-  - oracle-HAN
-  - learned-HAN
+  - Oracle-HTN
+  - Learned-HTN
 - implement metrics:
   - final accuracy
   - exact match

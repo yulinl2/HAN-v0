@@ -28,7 +28,7 @@ from src.generators.tree_formula import TreeFormulaGenerator, TreeFormulaConfig
 from src.generators.sparse_certificate import SparseCertificateGenerator, SparseCertConfig
 from src.generators.crossblock_match import CrossBlockMatchGenerator, CrossBlockMatchConfig
 from src.generators.global_hash import GlobalHashGenerator, GlobalHashConfig
-from src.training.dataset import SimpleTokenizer, BenchmarkDataset, OracleHANDataset
+from src.training.dataset import SimpleTokenizer, BenchmarkDataset, OracleHTNDataset
 from src.training.train import build_model, train_epoch, evaluate
 
 
@@ -67,9 +67,9 @@ def run_model_experiment(model_type, train_data, test_data, tokenizer,
     device = torch.device("cpu")
 
     # Build datasets
-    if model_type == "han_oracle":
-        train_ds = OracleHANDataset(train_data, tokenizer, max_seg_len=64, max_segments=16)
-        test_ds = OracleHANDataset(test_data, tokenizer, max_seg_len=64, max_segments=16)
+    if model_type == "htn_oracle":
+        train_ds = OracleHTNDataset(train_data, tokenizer, max_seg_len=64, max_segments=16)
+        test_ds = OracleHTNDataset(test_data, tokenizer, max_seg_len=64, max_segments=16)
     else:
         train_ds = BenchmarkDataset(train_data, tokenizer, max_len=512)
         test_ds = BenchmarkDataset(test_data, tokenizer, max_len=512)
@@ -179,14 +179,14 @@ def main():
             "num_intermediate_slots": 8, "intermediate_classes": 2,
             "intermediate_loss_weight": 0.5,
         },
-        "han_oracle": {
+        "htn_oracle": {
             "local_d_model": 32, "local_nhead": 2, "local_num_layers": 1,
             "local_dim_feedforward": 64, "summary_dim": 16,
             "global_d_model": 32, "global_nhead": 2, "global_num_layers": 1,
             "global_dim_feedforward": 64, "num_classes": 2,
             "max_local_len": 64, "max_segments": 16, "dropout": 0.1,
         },
-        "han_learned": {
+        "htn_learned": {
             "d_model": 64, "nhead": 4, "num_layers": 1,
             "dim_feedforward": 128, "summary_dim": 16, "max_segments": 8,
             "global_d_model": 32, "global_nhead": 2, "global_num_layers": 1,

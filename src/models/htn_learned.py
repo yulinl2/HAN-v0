@@ -1,9 +1,9 @@
-"""Learned Hierarchical Attention Network (Learned-HAN).
+"""Learned Hierarchical Transformer Network (Learned-HTN).
 
 Motivation
 ----------
-Learned-HAN is the most *realistic* hierarchical model in the benchmark.
-Unlike Oracle-HAN, it receives no ground-truth segment boundaries.
+Learned-HTN is the most *realistic* hierarchical model in the benchmark.
+Unlike Oracle-HTN, it receives no ground-truth segment boundaries.
 Instead, it must discover three things entirely from data:
 
 1. **Segmentation** — Which tokens belong to which segment.
@@ -12,7 +12,7 @@ Instead, it must discover three things entirely from data:
    prediction.
 
 This makes it the critical test of whether the hierarchical inductive
-bias is learnable end-to-end.  If Learned-HAN approaches Oracle-HAN
+bias is learnable end-to-end.  If Learned-HTN approaches Oracle-HTN
 performance, it means the routing problem is tractable.  If there is a
 large gap, it quantifies the difficulty of learning to segment.
 
@@ -32,9 +32,9 @@ Architecture
    produce a ``summary_dim``-dimensional summary vector.
 
 3. **Local classifier** — Predicts intermediate targets from each
-   segment's summary (same as Oracle-HAN's local_logits).
+   segment's summary (same as Oracle-HTN's local_logits).
 
-4. **GlobalAggregator** — Same architecture as Oracle-HAN: a
+4. **GlobalAggregator** — Same architecture as Oracle-HTN: a
    transformer over summary vectors with mean pooling and a
    classification head.  Reuses the ``GlobalAggregator`` class.
 
@@ -51,7 +51,7 @@ the Gumbel-softmax temperature.
 
 Data Flow
 ---------
-    Input: (batch, seq_len)  [from BenchmarkDataset, NOT OracleHANDataset]
+    Input: (batch, seq_len)  [from BenchmarkDataset, NOT OracleHTNDataset]
         |
         v
     LearnedSegmenter -> segment_probs: (batch, seq_len, max_segments)
@@ -72,7 +72,7 @@ Data Flow
 Expected Behaviour
 ------------------
 * On positive-case tasks: should outperform flat baselines but may
-  underperform Oracle-HAN (routing is imperfect).
+  underperform Oracle-HTN (routing is imperfect).
 * On negative-control tasks: should show no advantage (soft routing
   cannot help when local summaries are insufficient).
 * The routing accuracy metric (see ``metrics/routing.py``) measures
@@ -89,7 +89,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from .flat_transformer import PositionalEncoding
-from .han_oracle import LocalAgent, GlobalAggregator
+from .htn_oracle import LocalAgent, GlobalAggregator
 
 
 class LearnedSegmenter(nn.Module):
@@ -168,7 +168,7 @@ class LearnedSegmenter(nn.Module):
         }
 
 
-class LearnedHAN(nn.Module):
+class LearnedHTN(nn.Module):
     """Learned Hierarchical Attention Network with soft Gumbel-softmax routing.
 
     End-to-end learnable HAN that discovers segmentation, summarisation,

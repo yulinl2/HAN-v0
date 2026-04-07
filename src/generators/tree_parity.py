@@ -49,10 +49,10 @@ Extrapolation Axes
 
 Scientific Implication
 ----------------------
-If Oracle-HAN achieves near-perfect accuracy while the flat transformer
+If Oracle-HTN achieves near-perfect accuracy while the flat transformer
 degrades with increasing length or noise, it demonstrates that
 hierarchical processing with correct routing exploits compositional
-structure.  If Learned-HAN also succeeds, it shows that the routing can
+structure.  If Learned-HTN also succeeds, it shows that the routing can
 be discovered from data.
 """
 
@@ -75,7 +75,7 @@ class TreeParityConfig:
     ----------
     num_blocks : int
         Number of independent blocks (K).  Each block is processed by
-        one local agent in the Oracle-HAN.  More blocks = longer input.
+        one local agent in the Oracle-HTN.  More blocks = longer input.
     block_size : int
         Total tokens per block (relevant + distractor).
     num_relevant_per_block : int

@@ -12,9 +12,9 @@ distinct consumers:
 
 1. **Models** — receive ``input_text`` (the natural-language-style prompt)
    and ``target`` (the ground-truth label string).
-2. **Oracle-HAN models** — additionally receive ``oracle_structure``,
+2. **Oracle-HTN models** — additionally receive ``oracle_structure``,
    which describes the correct segment boundaries and per-segment tasks
-   so that Oracle-HAN can partition the input without learning to route.
+   so that Oracle-HTN can partition the input without learning to route.
 3. **Verifiers** — receive ``verifier_info``, a self-contained dict from
    which the generator's ``verify()`` method can re-derive the target
    *without re-running the generation logic*.  This makes scientific
@@ -82,7 +82,7 @@ class Example:
         Experiment metadata: seed, difficulty label, generator config
         values.  Not consumed by models; used in analysis and plotting.
     oracle_structure : dict
-        Segment boundary specification for Oracle-HAN: lists of blocks /
+        Segment boundary specification for Oracle-HTN: lists of blocks /
         chunks / subtrees / documents with per-segment task descriptions.
     verifier_info : dict
         Self-contained data for independent target re-derivation.

@@ -16,14 +16,14 @@ integer tensors with attention masks).  It provides three components:
 
 ``BenchmarkDataset``
     PyTorch Dataset for flat models (FlatTransformer, FlatTransformerIntermediate,
-    LearnedHAN).  Encodes ``input_text`` to padded token IDs with
+    LearnedHTN).  Encodes ``input_text`` to padded token IDs with
     attention masks, maps string targets to integer class indices via
     ``target_map``, and extracts intermediate targets from the example's
     ``intermediate_targets`` dict (block parities, carry chains, or
     node values depending on task family).
 
-``OracleHANDataset``
-    PyTorch Dataset for Oracle-HAN.  Instead of encoding the full input
+``OracleHTNDataset``
+    PyTorch Dataset for Oracle-HTN.  Instead of encoding the full input
     as a flat sequence, it extracts per-segment token sequences from the
     ``oracle_structure`` field.  Each segment is independently tokenised
     and padded to ``max_seg_len``, and the number of segments is padded
@@ -133,7 +133,7 @@ class SimpleTokenizer:
 
 
 class BenchmarkDataset(Dataset):
-    """PyTorch Dataset for flat models (FlatTransformer, FlatTransformerIntermediate, LearnedHAN).
+    """PyTorch Dataset for flat models (FlatTransformer, FlatTransformerIntermediate, LearnedHTN).
 
     Encodes each example's ``input_text`` as a padded token ID tensor
     with an attention mask, maps the string target to an integer class
@@ -215,8 +215,8 @@ class BenchmarkDataset(Dataset):
         return cls(examples, tokenizer, max_len, encode_mode)
 
 
-class OracleHANDataset(Dataset):
-    """PyTorch Dataset for Oracle-HAN with ground-truth segment boundaries.
+class OracleHTNDataset(Dataset):
+    """PyTorch Dataset for Oracle-HTN with ground-truth segment boundaries.
 
     Extracts per-segment token sequences from ``oracle_structure``,
     tokenises and pads each segment independently, and provides a

@@ -11,7 +11,7 @@
 | `test_generators.py` | 109 | All 6 generators: correctness, determinism, schema, math invariants, batch generation, save/load |
 | `test_models.py` | 30 | All 4 models: output shapes, gradient flow, pooling modes, loss computation |
 | `test_metrics.py` | 33 | Accuracy, routing, sensitivity, summary fidelity |
-| `test_dataset.py` | 20 | SimpleTokenizer, BenchmarkDataset, OracleHANDataset |
+| `test_dataset.py` | 20 | SimpleTokenizer, BenchmarkDataset, OracleHTNDataset |
 | `test_training_integration.py` | 12 | build_model, train_epoch, evaluate, multi-epoch convergence |
 | `test_scientific_validation.py` | 32 | Verifier exhaustiveness (500 examples/task), label distributions, compositional decomposability, negative control validity |
 | `test_edge_cases.py` | 35 | Input validation, boundary conditions, degenerate configs, serialisation edge cases |

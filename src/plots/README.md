@@ -8,8 +8,8 @@ Publication-ready plots visualising model performance across the benchmark's ext
 
 | Script | X-axis | What it reveals |
 |--------|--------|-----------------|
-| `plot_length.py` | Input token count | Length robustness: HANs should stay flat, flat models should degrade |
-| `plot_noise.py` | Distractor / noise ratio | Noise robustness: HANs that filter locally should degrade more gracefully |
+| `plot_length.py` | Input token count | Length robustness: HTNs should stay flat, flat models should degrade |
+| `plot_noise.py` | Distractor / noise ratio | Noise robustness: HTNs that filter locally should degrade more gracefully |
 | `plot_depth.py` | Structural depth / complexity | Compositional advantage: deeper structure should widen the HAN gap |
 | `plot_sample_efficiency.py` | Training set size (log scale) | Learning efficiency: hierarchical bias should give steeper curves |
 

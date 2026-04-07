@@ -1,15 +1,15 @@
-"""Oracle Hierarchical Attention Network (Oracle-HAN).
+"""Oracle Hierarchical Transformer Network (Oracle-HTN).
 
 Motivation
 ----------
-Oracle-HAN is the *upper-bound* hierarchical model.  It receives the
+Oracle-HTN is the *upper-bound* hierarchical model.  It receives the
 ground-truth segment boundaries from the ``oracle_structure`` field,
 removing the need to learn routing.  This isolates the benefit of
 *architectural decomposition* — processing segments independently with
 a shared local agent, then aggregating fixed-size summaries — from the
 additional challenge of *learning to segment*.
 
-If Oracle-HAN significantly outperforms flat baselines on positive-case
+If Oracle-HTN significantly outperforms flat baselines on positive-case
 tasks, it proves that the hierarchical inductive bias (local processing
 + summary aggregation) is architecturally beneficial when the task is
 compositional.
@@ -42,7 +42,7 @@ The model has two components:
 
 Data Flow
 ---------
-    Input: (batch, num_segments, seg_len)  [from OracleHANDataset]
+    Input: (batch, num_segments, seg_len)  [from OracleHTNDataset]
         |
         v
     LocalAgent (shared weights, applied to each segment)
@@ -58,10 +58,10 @@ Data Flow
 
 Scientific Implications
 -----------------------
-* Oracle-HAN vs. FlatTransformer measures the value of hierarchical
+* Oracle-HTN vs. FlatTransformer measures the value of hierarchical
   architecture on compositional tasks.
-* Oracle-HAN vs. Learned-HAN measures the cost of learning to route.
-* Oracle-HAN on negative controls should show degraded performance
+* Oracle-HTN vs. Learned-HTN measures the cost of learning to route.
+* Oracle-HTN on negative controls should show degraded performance
   (the summary bottleneck discards globally entangled information).
 """
 
@@ -172,7 +172,7 @@ class GlobalAggregator(nn.Module):
     classifies.
 
     The aggregator operates on compact summaries, not raw tokens.  This
-    is the information bottleneck that makes Oracle-HAN compositional:
+    is the information bottleneck that makes Oracle-HTN compositional:
     it can only succeed if the summaries carry sufficient information.
     """
 
@@ -236,7 +236,7 @@ class GlobalAggregator(nn.Module):
         return {"logits": logits, "hidden_states": x}
 
 
-class OracleHAN(nn.Module):
+class OracleHTN(nn.Module):
     """Oracle Hierarchical Attention Network.
 
     Uses ground-truth segment boundaries (from ``oracle_structure``) to

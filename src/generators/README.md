@@ -38,7 +38,7 @@ Every example is a JSON object with fields:
 - `input_text` — Natural-language prompt shown to the model
 - `target` — Ground-truth answer string
 - `intermediate_targets` — Local summary ground truth (block parities, carry chains, etc.)
-- `oracle_structure` — Segment boundaries for Oracle-HAN
+- `oracle_structure` — Segment boundaries for Oracle-HTN
 - `verifier_info` — Self-contained data for independent verification
 - `raw_structured_input` — Pre-serialised structured data
 - `meta` — Seed, difficulty, config parameters

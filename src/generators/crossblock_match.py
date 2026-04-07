@@ -47,9 +47,9 @@ validation testing and replaced with the popcount-mod-3 rule above.
 
 Expected Behaviour
 ------------------
-* Oracle-HAN with revealed matching should succeed (it can route paired
+* Oracle-HTN with revealed matching should succeed (it can route paired
   blocks to the same agent).
-* Oracle-HAN with hidden matching should fail (per-block summaries
+* Oracle-HTN with hidden matching should fail (per-block summaries
   cannot capture the joint interaction).
 * Flat models may or may not succeed depending on sequence length, but
   the hierarchical bottleneck should provide *no advantage*.

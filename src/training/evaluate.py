@@ -45,7 +45,7 @@ from torch.utils.data import DataLoader
 
 from ..generators.base import Example
 from ..metrics.accuracy import compute_all_metrics
-from .dataset import BenchmarkDataset, OracleHANDataset, SimpleTokenizer
+from .dataset import BenchmarkDataset, OracleHTNDataset, SimpleTokenizer
 from .train import build_model, load_examples
 
 
@@ -97,8 +97,8 @@ def run_evaluation(
     for split_name, data_path in data_paths.items():
         examples = load_examples(data_path)
 
-        if model_type == "han_oracle":
-            dataset = OracleHANDataset(examples, tokenizer, encode_mode=encode_mode)
+        if model_type == "htn_oracle":
+            dataset = OracleHTNDataset(examples, tokenizer, encode_mode=encode_mode)
         else:
             dataset = BenchmarkDataset(examples, tokenizer, max_len, encode_mode)
 
@@ -109,7 +109,7 @@ def run_evaluation(
         all_lengths = []
 
         for batch in dataloader:
-            if model_type == "han_oracle":
+            if model_type == "htn_oracle":
                 out = model(
                     batch["segment_ids"].to(device),
                     batch["segment_masks"].to(device),

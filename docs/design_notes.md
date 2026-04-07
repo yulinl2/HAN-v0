@@ -31,12 +31,12 @@ The benchmark's claim is *conditional*: HAN helps when local summaries are suffi
 
 ## 3. Why Four Models (Not Two)?
 
-**Decision:** Implement a 4-model ablation ladder: Flat → Flat+Intermediate → Oracle-HAN → Learned-HAN.
+**Decision:** Implement a 4-model ablation ladder: Flat → Flat+Intermediate → Oracle-HTN → Learned-HTN.
 
 **Rationale:** Each step isolates one factor:
 - Flat → Flat+Intermediate: Does intermediate supervision alone help? (Tests training signal vs. architecture)
-- Flat+Intermediate → Oracle-HAN: Does architectural decomposition help beyond supervision? (Tests structure)
-- Oracle-HAN → Learned-HAN: How much does learning to route cost? (Tests routing difficulty)
+- Flat+Intermediate → Oracle-HTN: Does architectural decomposition help beyond supervision? (Tests structure)
+- Oracle-HTN → Learned-HTN: How much does learning to route cost? (Tests routing difficulty)
 
 A simpler Flat vs. HAN comparison would confound multiple factors.
 
@@ -44,7 +44,7 @@ A simpler Flat vs. HAN comparison would confound multiple factors.
 
 ## 4. Summary Compression Bottleneck as the Key Mechanism
 
-**Decision:** Oracle-HAN and Learned-HAN enforce a fixed-size `summary_dim`-dimensional compression bottleneck between the local agent and global aggregator.
+**Decision:** Oracle-HTN and Learned-HTN enforce a fixed-size `summary_dim`-dimensional compression bottleneck between the local agent and global aggregator.
 
 **Rationale:** This is the *diagnostic core* of the benchmark.  If the summary is truly sufficient (positive cases), the bottleneck loses nothing.  If the summary cannot capture the global dependency (negative controls), the bottleneck causes fatal information loss.  This makes the architecture's success/failure diagnosable rather than opaque.
 
@@ -52,7 +52,7 @@ A simpler Flat vs. HAN comparison would confound multiple factors.
 
 ## 5. Gumbel-Softmax for Learned Routing
 
-**Decision:** Learned-HAN uses Gumbel-softmax soft routing rather than hard assignment.
+**Decision:** Learned-HTN uses Gumbel-softmax soft routing rather than hard assignment.
 
 **Rationale:** Hard routing (argmax) is non-differentiable, making end-to-end training impossible without REINFORCE-style estimators.  Gumbel-softmax provides a differentiable approximation that:
 - Allows gradient-based optimisation of routing decisions

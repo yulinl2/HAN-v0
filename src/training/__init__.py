@@ -9,7 +9,7 @@ Modules
 ``dataset``
     Tokeniser (``SimpleTokenizer``) and two PyTorch ``Dataset`` classes:
     ``BenchmarkDataset`` for flat models (token-level input with padding
-    and attention masks) and ``OracleHANDataset`` for Oracle-HAN (which
+    and attention masks) and ``OracleHTNDataset`` for Oracle-HTN (which
     extracts per-segment token sequences from the ``oracle_structure``
     field and pads to fixed segment count and segment length).
 
@@ -20,7 +20,7 @@ Modules
     gradient clipping, checkpoint saving, and training history export.
     Supports all four model types with appropriate data routing
     (flat vs. segment-based batches) and optional auxiliary intermediate
-    loss for FlatTransformerIntermediate and OracleHAN.
+    loss for FlatTransformerIntermediate and OracleHTN.
 
 ``evaluate``
     Standalone evaluation script that loads a trained checkpoint and

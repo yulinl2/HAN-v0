@@ -15,8 +15,8 @@ import torch.nn as nn
 
 from src.models.flat_transformer import FlatTransformer, PositionalEncoding
 from src.models.flat_intermediate import FlatTransformerIntermediate
-from src.models.han_oracle import OracleHAN, LocalAgent, GlobalAggregator
-from src.models.han_learned import LearnedHAN, LearnedSegmenter
+from src.models.htn_oracle import OracleHTN, LocalAgent, GlobalAggregator
+from src.models.htn_learned import LearnedHTN, LearnedSegmenter
 
 
 VOCAB = 64
@@ -200,18 +200,18 @@ class TestFlatIntermediate:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# Test: Oracle-HAN
+# Test: Oracle-HTN
 # ═══════════════════════════════════════════════════════════════════════════
 
-class TestOracleHAN:
-    def _model(self, **kwargs) -> OracleHAN:
+class TestOracleHTN:
+    def _model(self, **kwargs) -> OracleHTN:
         defaults = dict(vocab_size=VOCAB, local_d_model=D_MODEL, local_nhead=NHEAD,
                         local_num_layers=LAYERS, summary_dim=16,
                         global_d_model=D_MODEL, global_nhead=NHEAD,
                         global_num_layers=LAYERS, num_classes=2,
                         max_local_len=SEG_LEN, max_segments=NUM_SEG, dropout=0.0)
         defaults.update(kwargs)
-        return OracleHAN(**defaults)
+        return OracleHTN(**defaults)
 
     def test_output_shapes(self):
         m = self._model()
@@ -260,18 +260,18 @@ class TestOracleHAN:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# Test: Learned-HAN
+# Test: Learned-HTN
 # ═══════════════════════════════════════════════════════════════════════════
 
-class TestLearnedHAN:
-    def _model(self, **kwargs) -> LearnedHAN:
+class TestLearnedHTN:
+    def _model(self, **kwargs) -> LearnedHTN:
         defaults = dict(vocab_size=VOCAB, d_model=D_MODEL, nhead=NHEAD,
                         num_layers=LAYERS, dim_feedforward=FF, summary_dim=16,
                         max_segments=NUM_SEG, global_d_model=D_MODEL,
                         global_nhead=NHEAD, global_num_layers=1,
                         num_classes=2, max_len=64, dropout=0.0)
         defaults.update(kwargs)
-        return LearnedHAN(**defaults)
+        return LearnedHTN(**defaults)
 
     def test_output_shapes(self):
         m = self._model()
@@ -352,7 +352,7 @@ class TestEndToEndLoss:
         assert not torch.isnan(loss)
 
     def test_oracle_han_loss(self):
-        m = OracleHAN(vocab_size=VOCAB, local_d_model=D_MODEL, summary_dim=16,
+        m = OracleHTN(vocab_size=VOCAB, local_d_model=D_MODEL, summary_dim=16,
                       global_d_model=D_MODEL, max_segments=NUM_SEG,
                       max_local_len=SEG_LEN)
         seg_ids = torch.randint(0, VOCAB, (BATCH, NUM_SEG, SEG_LEN))
@@ -365,7 +365,7 @@ class TestEndToEndLoss:
         assert not torch.isnan(loss)
 
     def test_learned_han_loss(self):
-        m = LearnedHAN(vocab_size=VOCAB, d_model=D_MODEL, nhead=NHEAD,
+        m = LearnedHTN(vocab_size=VOCAB, d_model=D_MODEL, nhead=NHEAD,
                        num_layers=LAYERS, summary_dim=16, max_segments=NUM_SEG,
                        max_len=64, num_classes=2)
         ids = torch.randint(0, VOCAB, (BATCH, SEQ))

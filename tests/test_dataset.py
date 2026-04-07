@@ -11,7 +11,7 @@ from src.generators.base import Example
 from src.generators.tree_parity import TreeParityGenerator
 from src.generators.segmented_addition import SegmentedAdditionGenerator, SegmentedAdditionConfig
 from src.generators.crossblock_match import CrossBlockMatchGenerator
-from src.training.dataset import SimpleTokenizer, BenchmarkDataset, OracleHANDataset
+from src.training.dataset import SimpleTokenizer, BenchmarkDataset, OracleHTNDataset
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -158,16 +158,16 @@ class TestBenchmarkDataset:
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# Test: OracleHANDataset
+# Test: OracleHTNDataset
 # ═══════════════════════════════════════════════════════════════════════════
 
-class TestOracleHANDataset:
-    def _make_dataset(self, n=10) -> tuple[OracleHANDataset, list[Example]]:
+class TestOracleHTNDataset:
+    def _make_dataset(self, n=10) -> tuple[OracleHTNDataset, list[Example]]:
         gen = TreeParityGenerator(seed=42)
         examples = gen.generate_dataset("train", n, base_seed=42)
         tok = SimpleTokenizer()
         tok.build_vocab(examples)
-        ds = OracleHANDataset(examples, tok, max_seg_len=64, max_segments=8)
+        ds = OracleHTNDataset(examples, tok, max_seg_len=64, max_segments=8)
         return ds, examples
 
     def test_length(self):
@@ -205,7 +205,7 @@ class TestOracleHANDataset:
         examples = gen.generate_dataset("train", 5, base_seed=42)
         tok = SimpleTokenizer()
         tok.build_vocab(examples)
-        ds = OracleHANDataset(examples, tok, max_seg_len=32, max_segments=8)
+        ds = OracleHTNDataset(examples, tok, max_seg_len=32, max_segments=8)
         item = ds[0]
         assert item["segment_ids"].shape[0] == 8
         active = item["segment_count_mask"].sum().item()

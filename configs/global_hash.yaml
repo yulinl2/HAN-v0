@@ -32,7 +32,7 @@ model:
     dim_feedforward: 512
     max_len: 1024
 
-  han_oracle:
+  htn_oracle:
     local_d_model: 64
     local_nhead: 2
     local_num_layers: 2
@@ -42,7 +42,7 @@ model:
     global_num_layers: 2
     max_segments: 16
 
-  han_learned:
+  htn_learned:
     d_model: 128
     nhead: 4
     num_layers: 2

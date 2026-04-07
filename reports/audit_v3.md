@@ -15,14 +15,14 @@
 | Device | CPU |
 | Elapsed time | ~32 minutes |
 | Task families | 6 (4 positive + 2 negative controls) |
-| Model types | 4 (Flat, Flat+Auxiliary, Oracle-HAN, Learned-HAN) |
+| Model types | 4 (Flat, Flat+Auxiliary, Oracle-HTN, Learned-HTN) |
 | Total training runs | 24 |
 
 ---
 
 ## 2. Results Summary (Best Test Accuracy)
 
-| Task | Type | Flat | Flat+Aux | Oracle-HAN | Learned-HAN |
+| Task | Type | Flat | Flat+Aux | Oracle-HTN | Learned-HTN |
 |------|------|------|----------|------------|-------------|
 | tree_parity | positive | 0.50 | 0.50 | 0.58 | 0.50 |
 | segmented_addition | positive | 1.00 | 1.00 | 1.00 | 1.00 |
@@ -50,16 +50,16 @@ All models at ~50% (chance).  XOR parity is notoriously hard to learn with gradi
 - 10 epochs
 - Small model capacity (d_model=32-64)
 
-This is consistent with known results: learning parity requires either (a) very large datasets, (b) specialised architectures, or (c) the model to discover the algebraic structure.  At scale, Oracle-HAN should separate because it receives the correct block boundaries, allowing the local agent to compute block parities in isolation.
+This is consistent with known results: learning parity requires either (a) very large datasets, (b) specialised architectures, or (c) the model to discover the algebraic structure.  At scale, Oracle-HTN should separate because it receives the correct block boundaries, allowing the local agent to compute block parities in isolation.
 
 **Verdict:** Expected result. Requires larger-scale experiments.
 
 ### 3.3 Tree Formula — Mild Signal
 
 Flat+Auxiliary shows the best performance (0.60 test), Flat at 0.52, while HAN models are at chance (0.48).  This is likely because:
-- The flat models have more parameters (81-107K vs 24K for Oracle-HAN)
+- The flat models have more parameters (81-107K vs 24K for Oracle-HTN)
 - At small scale, more parameters = more memorisation capacity
-- Oracle-HAN's summary bottleneck (dim=16) may be too restrictive for small-data regime
+- Oracle-HTN's summary bottleneck (dim=16) may be too restrictive for small-data regime
 
 **Verdict:** Inconclusive at this scale. Parameter-count matching or larger data needed.
 
@@ -124,7 +124,7 @@ All models at ~56% (near chance).  After fixing Bug #4 (degenerate labels), glob
 | 5 task families | 6 implemented (Cross-Block and Global Hash as separate negatives) |
 | IID splits | Implemented and tested |
 | Length/noise/structure extrapolation | Generator support exists; experiment script runs IID only |
-| Oracle-HAN interface | Implemented via `oracle_structure` field |
+| Oracle-HTN interface | Implemented via `oracle_structure` field |
 | Verifiers for all tasks | Implemented and tested (3000 examples verified) |
 | Natural language prompts | Implemented in all generators |
 
@@ -192,7 +192,7 @@ All models at ~56% (near chance).  After fixing Bug #4 (degenerate labels), glob
 
 1. **Increase data:** 1000+ train / 500+ test examples per task
 2. **More epochs:** 50+ epochs for harder tasks (tree_parity, tree_formula)
-3. **Match parameter counts:** Scale Oracle-HAN dimensions to match Flat model parameter count
+3. **Match parameter counts:** Scale Oracle-HTN dimensions to match Flat model parameter count
 4. **Run extrapolation splits:** Length, noise, and structure extrapolation are the strongest tests
 5. **Multiple seeds:** Run 3-5 seeds per config for confidence intervals
 6. **GPU acceleration:** Full benchmark should complete in <5 minutes on GPU
