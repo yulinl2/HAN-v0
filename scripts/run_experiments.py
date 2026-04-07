@@ -5,13 +5,12 @@ Generates data, trains models, evaluates across splits, and stores all
 results in reports/experiment_results.json for analysis.
 
 This script runs small-scale experiments suitable for validation:
-- 200 train / 100 test examples per split
-- 15 epochs per model
+- 100 train / 50 test examples per split
+- 10 epochs per model
 - All 4 model types on all 6 task families (IID split)
 """
 
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -40,7 +39,8 @@ def generate_task_data(task_name, gen, n_train=200, n_test=100, seed=42):
 
     # Verify all examples
     for ex in train + test:
-        assert gen.verify(ex), f"Verification failed for {task_name}"
+        if not gen.verify(ex):
+            raise ValueError(f"Verification failed for {task_name}")
 
     # Label distribution
     train_labels = [ex.target for ex in train]
@@ -52,10 +52,10 @@ def generate_task_data(task_name, gen, n_train=200, n_test=100, seed=42):
         "stats": {
             "n_train": len(train),
             "n_test": len(test),
-            "train_label_dist": dict(zip(*np.unique(train_labels, return_counts=True))),
-            "test_label_dist": dict(zip(*np.unique(test_labels, return_counts=True))),
+            "train_label_dist": {str(k): int(v) for k, v in zip(*np.unique(train_labels, return_counts=True))},
+            "test_label_dist": {str(k): int(v) for k, v in zip(*np.unique(test_labels, return_counts=True))},
             "verification": "PASS (all examples verified)",
-            "avg_input_len": np.mean([len(ex.input_text.split()) for ex in train]),
+            "avg_input_len": float(np.mean([len(ex.input_text.split()) for ex in train])),
         }
     }
 
@@ -259,7 +259,7 @@ def main():
     output_path = Path("reports/experiment_results.json")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w") as f:
-        json.dump(results, f, indent=2, default=str)
+        json.dump(results, f, indent=2)
 
     print(f"\n{'='*70}")
     print(f"EXPERIMENT COMPLETE — {elapsed:.1f}s elapsed")

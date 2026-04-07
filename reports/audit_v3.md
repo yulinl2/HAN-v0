@@ -56,9 +56,9 @@ This is consistent with known results: learning parity requires either (a) very 
 
 ### 3.3 Tree Formula — Mild Signal
 
-Flat Transformer shows the best performance (0.66 test) while HAN models are at chance.  This is likely because:
-- The flat model has more parameters (81K vs 24K for Oracle-HAN)
-- At small scale, the flat model can memorise some patterns
+Flat+Auxiliary shows the best performance (0.60 test), Flat at 0.52, while HAN models are at chance (0.48).  This is likely because:
+- The flat models have more parameters (81-107K vs 24K for Oracle-HAN)
+- At small scale, more parameters = more memorisation capacity
 - Oracle-HAN's summary bottleneck (dim=16) may be too restrictive for small-data regime
 
 **Verdict:** Inconclusive at this scale. Parameter-count matching or larger data needed.

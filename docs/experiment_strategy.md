@@ -54,7 +54,7 @@ All models are standard PyTorch and will automatically use CUDA if available:
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 ```
 
-The current script already supports this.  On a GPU, the full benchmark typically runs in <5 minutes.
+The current script hard-codes `device = torch.device("cpu")`.  To enable GPU, change this line to the snippet above.  On a GPU, the full benchmark typically runs in <5 minutes.
 
 ### 5. Running Outside the LLM Session
 
