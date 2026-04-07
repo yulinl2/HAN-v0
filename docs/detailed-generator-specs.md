@@ -19,7 +19,7 @@ The repo should support:
 - reproducible data generation
 - IID and extrapolation splits
 - flat vs hierarchical baselines
-- oracle-HAN and learned-HAN modes
+- Oracle-HTN and Learned-HTN modes
 - unified metrics and plotting
 
 ---
@@ -58,7 +58,7 @@ Where:
 - `input_text` is the natural-language or semi-structured prompt
 - `target` is the final answer
 - `intermediate_targets` stores local summaries or intermediate states if available
-- `oracle_structure` stores block/tree/document grouping for oracle-HAN
+- `oracle_structure` stores block/tree/document grouping for Oracle-HTN
 - `verifier_info` stores any exact verifier-related info
 - `raw_structured_input` stores the original machine-readable problem instance
 
@@ -92,10 +92,10 @@ Reads entire input and predicts final answer.
 ## Flat Transformer + Intermediate Supervision
 Flat architecture, but optionally trained to emit or match intermediate states.
 
-## Oracle-HAN
+## Oracle-HTN
 True decomposition is exposed. Local agents receive correct partitions. Global aggregator receives correct local summary types.
 
-## Learned-HAN
+## Learned-HTN
 Model must learn local routing, local summary formation, and aggregation.
 
 Optional:
@@ -144,23 +144,23 @@ It combines:
 
 Let the input be partitioned into blocks:
 
-\[
+$$
 B_1, B_2, \dots, B_m
-\]
+$$
 
 Each block contains both relevant and distractor symbols.
 
 Define local summary:
 
-\[
+$$
 z_j = \mathrm{PARITY}(B_j^{\text{relevant}})
-\]
+$$
 
 Define global target:
 
-\[
+$$
 y = T(z_1, z_2, \dots, z_m)
-\]
+$$
 
 Recommended default:
 
@@ -242,7 +242,7 @@ Return only the final bit.
 1
 ```
 
-## Oracle-HAN Interface
+## Oracle-HTN Interface
 
 ### Local Agent Input
 
@@ -302,8 +302,8 @@ Exact verifier should recompute parity from the known relevant symbols.
 
 - flat model does okay IID
 - flat model degrades on long/noisy inputs
-- oracle-HAN is much more robust
-- learned-HAN helps if it learns the right summary type
+- Oracle-HTN is much more robust
+- Learned-HTN helps if it learns the right summary type
 
 ---
 
@@ -319,27 +319,27 @@ The key point is that the right summary exists, but it is a compact state, not a
 
 Given two integers:
 
-\[
+$$
 a = a_1a_2\dots a_n, \quad b = b_1b_2\dots b_n
-\]
+$$
 
 Goal:
 
-\[
+$$
 y = a + b
-\]
+$$
 
 Partition the numbers into chunks:
 
-\[
+$$
 (a^{(1)}, b^{(1)}), \dots, (a^{(m)}, b^{(m)})
-\]
+$$
 
 Each chunk summary is:
 
-\[
+$$
 s_j = (\text{partial sum chunk}, \text{carry out})
-\]
+$$
 
 ## Generator Parameters
 
@@ -407,7 +407,7 @@ B: 01101101
 Return the exact binary sum.
 ```
 
-## Oracle-HAN Interface
+## Oracle-HTN Interface
 
 ### Local Agent Input
 
@@ -466,7 +466,7 @@ Exact verifier recomputes binary addition and carry transitions.
 - flat models often learn short addition
 - longer lengths and heavy-carry inputs expose failures
 - explicit state-passing should help strongly
-- oracle-HAN should scale better with length
+- Oracle-HTN should scale better with length
 
 ---
 
@@ -484,21 +484,21 @@ Given a rooted tree with leaves as bits and internal nodes as gates.
 
 Leaves:
 
-\[
+$$
 x_1, x_2, \dots, x_n
-\]
+$$
 
 Internal gates:
 
-\[
+$$
 g_v \in \{AND, OR, XOR, MAJ, NAND\}
-\]
+$$
 
 Each node value:
 
-\[
+$$
 z_v = g_v(z_{c_1}, \dots, z_{c_k})
-\]
+$$
 
 Target is the root value.
 
@@ -565,7 +565,7 @@ Node6 = 1
 Return only the value of Node7.
 ```
 
-## Oracle-HAN Interface
+## Oracle-HTN Interface
 
 ### Local Agent Input
 
@@ -626,7 +626,7 @@ Exact recursive evaluator over the tree.
 
 - low-sensitivity gate mixes may be easier for flat models
 - XOR-heavy or deeper formulas should favor hierarchy more
-- oracle-HAN should be very strong when structure is exposed
+- Oracle-HTN should be very strong when structure is exposed
 
 ---
 
@@ -644,9 +644,9 @@ The right summary is not "semantic gist"; it is a locally verifiable certificate
 
 Input consists of many documents:
 
-\[
+$$
 R_1, R_2, \dots, R_m
-\]
+$$
 
 Each document may contain a local certificate \(c_j\), where \(c_j\) may be:
 
@@ -657,9 +657,9 @@ Each document may contain a local certificate \(c_j\), where \(c_j\) may be:
 
 Global answer is computed from certificate-level aggregation:
 
-\[
+$$
 y = A(c_1, c_2, \dots, c_m)
-\]
+$$
 
 Examples:
 
@@ -769,7 +769,7 @@ TRUE
 }
 ```
 
-## Oracle-HAN Interface
+## Oracle-HTN Interface
 
 ### Local Agent Input
 
@@ -863,9 +863,9 @@ Hidden random matching \(M\) pairs blocks globally.
 
 Final answer depends on pairwise interactions:
 
-\[
+$$
 y = \bigoplus_{(i,j)\in M} h(B_i, B_j)
-\]
+$$
 
 The key is that a local block summary is not sufficient unless the model already knows the global partner assignment.
 
@@ -900,11 +900,11 @@ For the hardest version, hidden pairing is not explicitly revealed in text.
 
 Local summaries are not closed under composition unless the matching structure is known.
 
-### Oracle-HAN Interface
+### Oracle-HTN Interface
 
 Only oracle mode gets access to pairing structure.
 
-If even oracle-HAN does not help much, that is informative.
+If even Oracle-HTN does not help much, that is informative.
 
 ---
 
@@ -916,9 +916,9 @@ Input is one long symbolic string \(x\).
 
 Define:
 
-\[
+$$
 y = \mathbf{1}\{H(x) \in S\}
-\]
+$$
 
 where \(H\) is a toy globally mixing function.
 
@@ -968,7 +968,7 @@ Return TRUE if final state is in {4, 19, 23}; else FALSE.
 
 Any local summary is usually insufficient unless it preserves nearly the full global state.
 
-### Oracle-HAN Interface
+### Oracle-HTN Interface
 
 Local agents may summarize chunks, but unless they preserve exact transition structure, information loss is fatal.
 
@@ -1038,8 +1038,8 @@ han-separation-bench/
     models/
       flat_transformer.py
       flat_intermediate.py
-      han_oracle.py
-      han_learned.py
+      htn_oracle.py
+      htn_learned.py
     metrics/
       accuracy.py
       sensitivity.py
@@ -1087,8 +1087,8 @@ For every task:
 - implement baselines:
   - flat transformer
   - flat transformer with intermediate supervision
-  - oracle-HAN
-  - learned-HAN
+  - Oracle-HTN
+  - Learned-HTN
 - implement metrics:
   - final accuracy
   - exact match

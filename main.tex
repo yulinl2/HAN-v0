@@ -265,11 +265,11 @@ or more explicitly,
 \[
 T_{\mathrm{HAN}}(x)
 =
-T_{\mathrm{read}}^{\mathrm{near\text{-}linear}}
+T_{\mathrm{read}}^{\text{near-linear}}
 +
-T_{\mathrm{coord}}^{\mathrm{sparse}}
+T_{\mathrm{coord}}^{\text{sparse}}
 +
-T_{\mathrm{solve}}^{\mathrm{near\text{-}intrinsic}}.
+T_{\mathrm{solve}}^{\text{near-intrinsic}}.
 \]
 
 The aspiration is to keep \(m_t\) small and localized most of the time, even when the external context size \(n\) is large.
@@ -310,7 +310,6 @@ The immediate empirical direction is not to estimate the full information-theore
 
 A practical route is to define chunk- or node-level relevance scores via conditional loss reduction, compare neighborhood size before and after conditioning on a high-level summary, and ask whether a useful summary makes the relevance graph sparser while preserving task performance. This matches the broader trend in reasoning research toward using verifier scores, process supervision, self-consistency, or other tractable intermediate signals rather than relying only on final outcome labels \citep{wang2023selfconsistency, guo2025deepseekr1, ma2025surveyreasoning}.
 
-\bibliographystyle{plainnat}
 \begin{thebibliography}{99}
 
 \bibitem[Dao et~al.(2022)Dao, Fu, Ermon, Rudra, and R\'e]{dao2022flashattention}

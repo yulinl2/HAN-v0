@@ -8,7 +8,7 @@ close the performance gap between flat and hierarchical models —
 without any architectural decomposition.
 
 The idea is that if a flat model with intermediate supervision matches
-Oracle-HAN, then the HAN advantage on positive-case tasks is due to
+Oracle-HTN, then the HAN advantage on positive-case tasks is due to
 the *training signal* (knowing the decomposition targets), not the
 *architecture* (enforcing local processing).  Conversely, if the flat
 model still falls short, the architectural constraint itself is
@@ -38,7 +38,7 @@ Expected Behaviour
 * Should outperform plain FlatTransformer on positive-case tasks because
   the intermediate supervision encourages learning compositional
   representations.
-* May still underperform Oracle-HAN because the flat attention can
+* May still underperform Oracle-HTN because the flat attention can
   "cheat" by spreading intermediate information across all positions
   rather than truly isolating segments.
 * On negative-control tasks, intermediate supervision provides no

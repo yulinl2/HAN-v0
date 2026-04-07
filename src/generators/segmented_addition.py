@@ -124,7 +124,7 @@ class SegmentedAdditionGenerator(BaseGenerator):
     bit that feeds into the next chunk.
 
     The oracle structure exposes chunk boundaries with per-chunk operands
-    and carry-in values, allowing Oracle-HAN to process each chunk
+    and carry-in values, allowing Oracle-HTN to process each chunk
     independently and then propagate carries at the aggregator level.
 
     The verifier compares integer values rather than string equality to

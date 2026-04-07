@@ -19,7 +19,7 @@ Design Principles
 3. **Oracle structure** — Each ``Example`` also carries an
    ``oracle_structure`` dict that describes how a perfect hierarchical
    model would decompose the problem (segment boundaries, per-segment
-   tasks, aggregator inputs).  This is consumed by ``OracleHANDataset``
+   tasks, aggregator inputs).  This is consumed by ``OracleHTNDataset``
    at training time.
 
 4. **Positive vs. negative design** — Positive-case generators

@@ -45,9 +45,10 @@ matching the computational structure.
 
 Accept Set
 ----------
-A small random subset of {0, ..., M-1} (default size 3) determines
-whether the final hash state maps to TRUE or FALSE.  The accept set is
-fixed per seed to ensure deterministic labels.
+A random subset of {0, ..., M-1} (default size 48, approximately M/2)
+determines whether the final hash state maps to TRUE or FALSE.  The
+accept set is fixed per seed to ensure deterministic labels.  The size
+should be roughly half the modulus for balanced TRUE/FALSE labels.
 
 Intermediate States
 -------------------
@@ -92,8 +93,9 @@ class GlobalHashConfig:
     B : int
         Position-dependent XOR constant in the hash update rule.
     accept_set_size : int
-        Number of hash states that map to TRUE.  Smaller accept sets
-        produce sparser TRUE labels.
+        Number of hash states that map to TRUE.  Should be approximately
+        modulus/2 for balanced labels.  Default 48 (≈97/2) ensures
+        roughly 50% TRUE/FALSE split.
     distractor_style : str
         Reserved for future use: "none", "interleaved", "prefix".
     seed : int
@@ -104,7 +106,7 @@ class GlobalHashConfig:
     modulus: int = 97
     A: int = 7
     B: int = 3
-    accept_set_size: int = 3
+    accept_set_size: int = 48
     distractor_style: str = "none"  # "none", "interleaved", "prefix"
     seed: int = 42
 

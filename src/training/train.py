@@ -12,16 +12,16 @@ The training pipeline consists of:
 
 1. **Model factory** (``build_model``) — Instantiates the correct model
    class from a string type name and config dict.  Supports
-   ``flat_transformer``, ``flat_intermediate``, ``han_oracle``, and
-   ``han_learned``.
+   ``flat_transformer``, ``flat_intermediate``, ``htn_oracle``, and
+   ``htn_learned``.
 
 2. **Training loop** (``train_epoch``) — One epoch of gradient descent:
    - Routes batches appropriately (flat models receive ``input_ids`` +
-     ``attention_mask``; Oracle-HAN receives ``segment_ids`` +
+     ``attention_mask``; Oracle-HTN receives ``segment_ids`` +
      ``segment_masks`` + ``segment_count_mask``).
    - Computes main cross-entropy loss on final logits.
    - Optionally adds auxiliary intermediate loss for
-     FlatTransformerIntermediate and Oracle-HAN (weighted 0.5x), masked
+     FlatTransformerIntermediate and Oracle-HTN (weighted 0.5x), masked
      to ignore -1 padding in intermediate targets.
    - Applies gradient clipping (max norm 1.0) for training stability.
 
@@ -41,7 +41,7 @@ Design Decisions
 * **Cosine annealing** — Smooth LR decay to zero, standard for
   transformer training.
 * **Gradient clipping** — Max norm 1.0 prevents instability from the
-  Gumbel-softmax sampling in Learned-HAN.
+  Gumbel-softmax sampling in Learned-HTN.
 * **Auxiliary loss weight 0.5** — Balances the main task signal with
   intermediate supervision without overwhelming the primary objective.
 * **No data augmentation** — The benchmark controls data variation
@@ -64,14 +64,14 @@ from tqdm import tqdm
 
 from ..generators.base import Example
 from ..metrics.accuracy import accuracy_from_logits, exact_match
-from .dataset import BenchmarkDataset, OracleHANDataset, SimpleTokenizer
+from .dataset import BenchmarkDataset, OracleHTNDataset, SimpleTokenizer
 
 
 def build_model(model_type: str, config: dict) -> nn.Module:
     """Instantiate a model from a type string and config dict.
 
     Supported types: "flat_transformer", "flat_intermediate",
-    "han_oracle", "han_learned".  Raises ValueError for unknown types.
+    "htn_oracle", "htn_learned".  Raises ValueError for unknown types.
     The config dict is passed as **kwargs to the model constructor.
     """
     if model_type == "flat_transformer":
@@ -80,12 +80,12 @@ def build_model(model_type: str, config: dict) -> nn.Module:
     elif model_type == "flat_intermediate":
         from ..models.flat_intermediate import FlatTransformerIntermediate
         return FlatTransformerIntermediate(**config)
-    elif model_type == "han_oracle":
-        from ..models.han_oracle import OracleHAN
-        return OracleHAN(**config)
-    elif model_type == "han_learned":
-        from ..models.han_learned import LearnedHAN
-        return LearnedHAN(**config)
+    elif model_type == "htn_oracle":
+        from ..models.htn_oracle import OracleHTN
+        return OracleHTN(**config)
+    elif model_type == "htn_learned":
+        from ..models.htn_learned import LearnedHTN
+        return LearnedHTN(**config)
     else:
         raise ValueError(f"Unknown model type: {model_type}")
 
@@ -109,9 +109,9 @@ def train_epoch(
     """Run one training epoch and return loss and accuracy.
 
     Handles batch routing for both flat models (input_ids + mask) and
-    Oracle-HAN (segment_ids + segment_masks + segment_count_mask).
+    Oracle-HTN (segment_ids + segment_masks + segment_count_mask).
     Adds auxiliary intermediate loss (weight 0.5) for flat_intermediate
-    and han_oracle when intermediate targets are available.
+    and htn_oracle when intermediate targets are available.
     Applies gradient clipping (max norm 1.0).
     """
     model.train()
@@ -122,7 +122,7 @@ def train_epoch(
     for batch in tqdm(dataloader, desc="Training", leave=False):
         optimizer.zero_grad()
 
-        if model_type in ("han_oracle",):
+        if model_type in ("htn_oracle",):
             segment_ids = batch["segment_ids"].to(device)
             segment_masks = batch["segment_masks"].to(device)
             segment_count_mask = batch["segment_count_mask"].to(device)
@@ -197,7 +197,7 @@ def evaluate(
     total_samples = 0
 
     for batch in tqdm(dataloader, desc="Evaluating", leave=False):
-        if model_type in ("han_oracle",):
+        if model_type in ("htn_oracle",):
             segment_ids = batch["segment_ids"].to(device)
             segment_masks = batch["segment_masks"].to(device)
             segment_count_mask = batch["segment_count_mask"].to(device)
@@ -270,9 +270,9 @@ def train(
     model_config["vocab_size"] = tokenizer.vocab_size
 
     # Build datasets
-    if model_type == "han_oracle":
-        train_dataset = OracleHANDataset(train_examples, tokenizer, encode_mode=encode_mode)
-        test_dataset = OracleHANDataset(test_examples, tokenizer, encode_mode=encode_mode)
+    if model_type == "htn_oracle":
+        train_dataset = OracleHTNDataset(train_examples, tokenizer, encode_mode=encode_mode)
+        test_dataset = OracleHTNDataset(test_examples, tokenizer, encode_mode=encode_mode)
     else:
         train_dataset = BenchmarkDataset(train_examples, tokenizer, max_len, encode_mode)
         test_dataset = BenchmarkDataset(test_examples, tokenizer, max_len, encode_mode)
@@ -337,7 +337,7 @@ def train(
 def main():
     parser = argparse.ArgumentParser(description="Train a benchmark model")
     parser.add_argument("--model", type=str, required=True,
-                        choices=["flat_transformer", "flat_intermediate", "han_oracle", "han_learned"])
+                        choices=["flat_transformer", "flat_intermediate", "htn_oracle", "htn_learned"])
     parser.add_argument("--train-data", type=str, required=True)
     parser.add_argument("--test-data", type=str, required=True)
     parser.add_argument("--output-dir", type=str, default="results/")

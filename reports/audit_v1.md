@@ -120,8 +120,8 @@ Confirmed that increasing difficulty parameters (more blocks, more bits, deeper 
 All 4 models produce correct output shapes for all tested configurations:
 - FlatTransformer: logits `(B, C)`, supports cls/mean/max pooling
 - FlatIntermediate: logits `(B, C)` + intermediate logits `(B, S, C)`
-- OracleHAN: logits `(B, C)` + local logits `(B, N, C)` + summaries `(B, N, D)`
-- LearnedHAN: logits `(B, C)` + segment probs `(B, L, N)` + summaries `(B, N, D)`
+- OracleHTN: logits `(B, C)` + local logits `(B, N, C)` + summaries `(B, N, D)`
+- LearnedHTN: logits `(B, C)` + segment probs `(B, L, N)` + summaries `(B, N, D)`
 
 ### 4.2 Gradient Flow
 
@@ -133,7 +133,7 @@ Flat Transformer shows monotonic loss decrease over 10 epochs on a tiny tree-par
 
 ### 4.4 Segment Probability Validity
 
-LearnedHAN segment probabilities sum to 1.0 (within 1e-4 tolerance) in eval mode, confirming proper softmax normalization.
+LearnedHTN segment probabilities sum to 1.0 (within 1e-4 tolerance) in eval mode, confirming proper softmax normalization.
 
 ---
 

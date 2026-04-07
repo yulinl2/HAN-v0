@@ -13,7 +13,7 @@ python -m src.generators.tree_formula \
     --n-test 1000 \
     --seed ${SEED}
 
-for MODEL in flat_transformer han_oracle han_learned; do
+for MODEL in flat_transformer htn_oracle htn_learned; do
     echo "=== Training ${MODEL} on ${TASK} ==="
     python -m src.training.train \
         --model ${MODEL} \
