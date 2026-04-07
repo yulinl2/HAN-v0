@@ -92,8 +92,9 @@ class GlobalHashConfig:
     B : int
         Position-dependent XOR constant in the hash update rule.
     accept_set_size : int
-        Number of hash states that map to TRUE.  Smaller accept sets
-        produce sparser TRUE labels.
+        Number of hash states that map to TRUE.  Should be approximately
+        modulus/2 for balanced labels.  Default 48 (≈97/2) ensures
+        roughly 50% TRUE/FALSE split.
     distractor_style : str
         Reserved for future use: "none", "interleaved", "prefix".
     seed : int
@@ -104,7 +105,7 @@ class GlobalHashConfig:
     modulus: int = 97
     A: int = 7
     B: int = 3
-    accept_set_size: int = 3
+    accept_set_size: int = 48
     distractor_style: str = "none"  # "none", "interleaved", "prefix"
     seed: int = 42
 

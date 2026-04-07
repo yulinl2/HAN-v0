@@ -4,6 +4,35 @@ This package implements a scientific benchmark for evaluating whether
 hierarchical attention networks (HANs) outperform flat transformer
 architectures on tasks whose ground-truth computation is compositional.
 
+Theoretical Context (see main.tex)
+-----------------------------------
+HAN is motivated by the concept of *conditional sparsifiability*: after
+conditioning on a useful coarse summary or latent frame, the effective
+dependency graph of a reasoning task may collapse from dense to sparse.
+The key cost decomposition is:
+
+    T_total  =  T_read  +  T_coord  +  T_solve
+
+where T_read is the cost of ingesting and indexing context, T_coord is
+the cost of routing, merging, and synchronising partial results, and
+T_solve is the intrinsic cost of the actual reasoning once the relevant
+state has been isolated.
+
+The benchmark targets the regime where:
+
+    f(x)  =  A( s_1(x_{C_1}), s_2(x_{C_2}), ..., s_m(x_{C_m}) )
+
+i.e. the target function f admits a decomposition into local summaries
+s_j over sub-contexts C_j, composed by a top-level aggregator A.  The
+summaries must be both **sufficient** (no information loss for downstream
+computation) and **verifiable** (a local checker can validate them).
+
+The intended claim is *conditional*, not universal: HAN should help on
+summary-compatible tasks and should *not* automatically help on tasks
+whose dependencies remain globally entangled.  Without negative controls,
+the project would risk collapsing into the vague claim that "hierarchy is
+just better."
+
 Design Rationale
 ----------------
 The central hypothesis is that hierarchical models should excel when (and
@@ -25,6 +54,14 @@ Flat Transformer, Flat Transformer + Intermediate Supervision) across all
 six families, the benchmark measures whether the hierarchical inductive
 bias helps exactly where compositional structure exists and does not
 artificially help where it does not.
+
+Key transition being measured: from raw-input sensitivity to summary-space
+sensitivity.  In the favourable regime, hierarchy does not magically solve
+hard tasks — it changes *where* the hard dependency lives by reducing the
+number of tokens that must remain jointly active during computation.
+(A sufficient summary preserves the information content needed for the
+downstream answer, but compresses it into a much shorter representation,
+so the global aggregator operates over summaries rather than raw tokens.)
 
 Package Layout
 --------------

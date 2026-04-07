@@ -144,23 +144,23 @@ It combines:
 
 Let the input be partitioned into blocks:
 
-\[
+$$
 B_1, B_2, \dots, B_m
-\]
+$$
 
 Each block contains both relevant and distractor symbols.
 
 Define local summary:
 
-\[
+$$
 z_j = \mathrm{PARITY}(B_j^{\text{relevant}})
-\]
+$$
 
 Define global target:
 
-\[
+$$
 y = T(z_1, z_2, \dots, z_m)
-\]
+$$
 
 Recommended default:
 
@@ -319,27 +319,27 @@ The key point is that the right summary exists, but it is a compact state, not a
 
 Given two integers:
 
-\[
+$$
 a = a_1a_2\dots a_n, \quad b = b_1b_2\dots b_n
-\]
+$$
 
 Goal:
 
-\[
+$$
 y = a + b
-\]
+$$
 
 Partition the numbers into chunks:
 
-\[
+$$
 (a^{(1)}, b^{(1)}), \dots, (a^{(m)}, b^{(m)})
-\]
+$$
 
 Each chunk summary is:
 
-\[
+$$
 s_j = (\text{partial sum chunk}, \text{carry out})
-\]
+$$
 
 ## Generator Parameters
 
@@ -484,21 +484,21 @@ Given a rooted tree with leaves as bits and internal nodes as gates.
 
 Leaves:
 
-\[
+$$
 x_1, x_2, \dots, x_n
-\]
+$$
 
 Internal gates:
 
-\[
+$$
 g_v \in \{AND, OR, XOR, MAJ, NAND\}
-\]
+$$
 
 Each node value:
 
-\[
+$$
 z_v = g_v(z_{c_1}, \dots, z_{c_k})
-\]
+$$
 
 Target is the root value.
 
@@ -644,9 +644,9 @@ The right summary is not "semantic gist"; it is a locally verifiable certificate
 
 Input consists of many documents:
 
-\[
+$$
 R_1, R_2, \dots, R_m
-\]
+$$
 
 Each document may contain a local certificate \(c_j\), where \(c_j\) may be:
 
@@ -657,9 +657,9 @@ Each document may contain a local certificate \(c_j\), where \(c_j\) may be:
 
 Global answer is computed from certificate-level aggregation:
 
-\[
+$$
 y = A(c_1, c_2, \dots, c_m)
-\]
+$$
 
 Examples:
 
@@ -863,9 +863,9 @@ Hidden random matching \(M\) pairs blocks globally.
 
 Final answer depends on pairwise interactions:
 
-\[
+$$
 y = \bigoplus_{(i,j)\in M} h(B_i, B_j)
-\]
+$$
 
 The key is that a local block summary is not sufficient unless the model already knows the global partner assignment.
 
@@ -916,9 +916,9 @@ Input is one long symbolic string \(x\).
 
 Define:
 
-\[
+$$
 y = \mathbf{1}\{H(x) \in S\}
-\]
+$$
 
 where \(H\) is a toy globally mixing function.
 
