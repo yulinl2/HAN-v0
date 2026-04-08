@@ -282,14 +282,26 @@ def train(
     # - Default to 0 in multi-process environments (distributed or parallel
     #   script runs) to avoid CPU/process oversubscription.
     # - Otherwise use a small heuristic for single-process runs.
+    def _safe_int_env(name: str, default: int) -> int:
+        """Return int value of env var, falling back to default on missing/invalid."""
+        raw = os.getenv(name)
+        if raw is None:
+            return default
+        try:
+            return int(raw)
+        except ValueError:
+            raise ValueError(
+                f"Environment variable {name!r} must be an integer, got {raw!r}"
+            )
+
     env_num_workers = os.getenv("TRAIN_NUM_WORKERS")
     if env_num_workers is not None:
-        dl_workers = max(0, int(env_num_workers))
+        dl_workers = max(0, _safe_int_env("TRAIN_NUM_WORKERS", 0))
     else:
         world_size = max(
-            int(os.getenv("WORLD_SIZE", "1")),
-            int(os.getenv("LOCAL_WORLD_SIZE", "1")),
-            int(os.getenv("SLURM_NTASKS", "1")),
+            _safe_int_env("WORLD_SIZE", 1),
+            _safe_int_env("LOCAL_WORLD_SIZE", 1),
+            _safe_int_env("SLURM_NTASKS", 1),
         )
         multi_process = os.getenv("TRAIN_MULTI_PROCESS", "").lower() in {"1", "true", "yes", "on"}
         if world_size > 1 or multi_process:
