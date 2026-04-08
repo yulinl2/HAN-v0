@@ -277,8 +277,11 @@ def train(
         train_dataset = BenchmarkDataset(train_examples, tokenizer, max_len, encode_mode)
         test_dataset = BenchmarkDataset(test_examples, tokenizer, max_len, encode_mode)
 
-    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=0)
-    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, num_workers=0)
+    # Use num_workers>0 when running a single training process;
+    # keep 0 when many processes are already saturating CPU cores.
+    dl_workers = min(2, max(0, (os.cpu_count() or 1) - 1))
+    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=dl_workers)
+    test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, num_workers=dl_workers)
 
     # Build model
     model = build_model(model_type, model_config).to(device)
