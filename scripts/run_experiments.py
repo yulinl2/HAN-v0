@@ -373,13 +373,21 @@ def main():
     )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
-        "--output", type=str, default="reports/experiment_results.json",
-        help="Output JSON path",
+        "--output", type=str, default=None,
+        help="Output JSON path (default: auto-versioned in reports/results/)",
     )
     args = parser.parse_args()
 
     scale = SCALE_PRESETS[args.scale]
     model_configs = MODEL_CONFIGS_FULL if args.scale == "full" else MODEL_CONFIGS_SMALL
+
+    # Auto-generate versioned output path if not specified
+    if args.output is None:
+        timestamp = time.strftime("%Y%m%d")
+        args.output = (
+            f"reports/results/{timestamp}_{args.scale}"
+            f"_{scale['n_train']}x{scale['n_test']}x{scale['n_epochs']}.json"
+        )
 
     # Resource detection
     cpu_count, mem_gb = detect_resources()
@@ -517,10 +525,15 @@ def main():
         "note": scale["note"],
     }
 
-    # Save
+    # Save versioned results
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w") as f:
+        json.dump(results_by_task, f, indent=2)
+
+    # Also write latest.json as a stable pointer for downstream tools
+    latest_path = output_path.parent / "latest.json"
+    with open(latest_path, "w") as f:
         json.dump(results_by_task, f, indent=2)
 
     # Summary
@@ -528,6 +541,7 @@ def main():
     print(f"COMPLETE — {total_elapsed:.1f}s total  "
           f"({max_workers} workers, {cpu_count} CPUs, {args.scale} scale)")
     print(f"Results: {output_path}")
+    print(f"Latest:  {latest_path}")
     print(f"{'=' * 70}")
 
     # Summary table
