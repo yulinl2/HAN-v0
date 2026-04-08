@@ -25,6 +25,7 @@ These small runs confirm that the pipeline works end-to-end and that qualitative
 ### 2. Checkpoint-and-Resume Architecture
 
 For full-scale runs, the experiment script should:
+
 - Save partial results after each (task, model) pair completes
 - Check for existing partial results on startup and skip completed pairs
 - Use `reports/experiment_results_partial.json` during runs, rename to `experiment_results.json` on completion
