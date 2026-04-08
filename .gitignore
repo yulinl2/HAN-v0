@@ -10,6 +10,7 @@ venv/
 env/
 data/
 results/
+!reports/results/
 *.pt
 *.pth
 *.ckpt
