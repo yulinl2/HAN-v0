@@ -5,8 +5,8 @@ Generates data, trains models, evaluates across splits, and stores all
 results in reports/experiment_results.json for analysis.
 
 Supports three scale presets:
-- small:  100 train / 50 test / 10 epochs   (quick validation, ~2 min)
-- medium: 2000 train / 500 test / 80 epochs (clear signal, ~30 min)
+- small:  500 train / 100 test / 30 epochs   (quick validation, ~5 min)
+- medium: 2000 train / 500 test / 80 epochs  (clear signal, ~30 min)
 - full:   5000 train / 1000 test / 100 epochs (publication-quality separations)
 
 Features:
@@ -345,9 +345,13 @@ def _worker_run_model(
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=n_epochs)
 
-    # Cost vector: average input length
+    # Cost vector: use the sequence length basis actually seen by the model
     avg_input_len = float(np.mean([len(ex.input_text.split()) for ex in train_data]))
-    flops_estimate = _estimate_flops(model_type, config, int(avg_input_len))
+    if model_type == "htn_oracle":
+        flops_seq_len = int(config.get("max_local_len", 64))
+    else:
+        flops_seq_len = int(avg_input_len)
+    flops_estimate = _estimate_flops(model_type, config, flops_seq_len)
 
     # Train
     history = []
@@ -465,9 +469,11 @@ def _aggregate_seeds(seed_results):
     final_accs = [r["final_test_acc"] for r in seed_results]
     mean_acc = float(np.mean(accs))
     std_acc = float(np.std(accs, ddof=1)) if len(accs) > 1 else 0.0
-    # 95% CI via t-distribution approximation
+    # 95% CI via t-distribution
     n = len(accs)
-    ci_half = 1.96 * std_acc / np.sqrt(n) if n > 1 else 0.0
+    from scipy.stats import t as t_dist
+    t_crit = t_dist.ppf(0.975, df=n - 1) if n > 1 else 0.0
+    ci_half = t_crit * std_acc / np.sqrt(n) if n > 1 else 0.0
 
     base = dict(seed_results[0])  # copy first run as template
     base.update({

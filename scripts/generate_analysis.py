@@ -5,7 +5,7 @@ Reads multi-seed experiment results from reports/results/latest.json and
 produces the full set of plots specified in the benchmark program:
 
   1. Fixed-budget accuracy comparison (bar chart with CI)
-  2. Training curves (loss + accuracy per task)
+  2. Training curves (accuracy per task)
   3. Separation diagnostic (positive vs negative tasks)
   4. Pareto frontier (accuracy vs cost vector components)
   5. Cost breakdown (param count, FLOPs, latency, active-state)
@@ -22,7 +22,6 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 import numpy as np
 from scipy import stats as scipy_stats
 
@@ -60,9 +59,6 @@ TASK_TYPE = {
     "crossblock_match": "negative",
     "global_hash": "negative",
 }
-POSITIVE_TASKS = [t for t in TASK_ORDER if TASK_TYPE[t] == "positive"]
-NEGATIVE_TASKS = [t for t in TASK_ORDER if TASK_TYPE[t] == "negative"]
-
 MODEL_ORDER = ["flat_transformer", "flat_intermediate", "htn_oracle", "htn_learned"]
 MODEL_DISPLAY = {
     "flat_transformer": "Flat",
@@ -526,6 +522,146 @@ def significance_report(results, outdir):
     print(f"\n  Saved {report_path}")
 
 
+def _estimate_flops(param_count, avg_seq_len, n_epochs, n_train, batch_size=64):
+    """Rough FLOPs estimate: ~6 * params * tokens_seen (forward+backward)."""
+    tokens_seen = n_epochs * n_train * avg_seq_len
+    return int(6 * param_count * tokens_seen)
+
+
+# ─── Figure 7: Same-Performance Minimum Budget (Threshold Frontier) ──
+def fig7_threshold_frontier(results, outdir):
+    """For each accuracy threshold, show minimum param_count and training time
+    needed by each model.  This is the 'same-performance minimum budget' view
+    prescribed by the benchmark methodology."""
+    tasks = _available_tasks(results)
+    models = _available_models(results)
+    pos_tasks = [t for t in tasks if TASK_TYPE.get(t) == "positive"]
+    thresholds = [0.6, 0.7, 0.8, 0.9, 0.95]
+
+    fig, axes = plt.subplots(1, 2, figsize=(14, 5))
+
+    # Left: min param_count to reach threshold (across positive tasks)
+    ax = axes[0]
+    x = np.arange(len(thresholds))
+    width = 0.8 / len(models)
+    for i, model in enumerate(models):
+        min_params = []
+        for thresh in thresholds:
+            reached = False
+            for task in pos_tasks:
+                md = results.get(task, {}).get("models", {}).get(model, {})
+                acc = md.get("best_test_acc_mean", md.get("best_test_acc", 0))
+                if acc >= thresh:
+                    reached = True
+                    break
+            if reached:
+                # Get param count for this model (same across tasks)
+                for task in pos_tasks:
+                    md = results.get(task, {}).get("models", {}).get(model, {})
+                    pc = md.get("param_count", md.get("cost_vector", {}).get("param_count", 0))
+                    if pc > 0:
+                        min_params.append(pc)
+                        break
+                else:
+                    min_params.append(float("nan"))
+            else:
+                min_params.append(float("nan"))
+        ax.bar(x + i * width, min_params, width,
+               label=MODEL_DISPLAY.get(model, model),
+               color=MODEL_COLORS.get(model, f"C{i}"),
+               edgecolor="white")
+    ax.set_xticks(x + width * (len(models) - 1) / 2)
+    ax.set_xticklabels([f"{t:.0%}" for t in thresholds])
+    ax.set_xlabel("Accuracy Threshold")
+    ax.set_ylabel("Parameter Count (to reach threshold)")
+    ax.set_yscale("log")
+    ax.set_title("Min Parameters to Reach Threshold")
+    ax.legend(fontsize=7)
+
+    # Right: min epochs to reach threshold (per model, averaged over positive tasks)
+    ax = axes[1]
+    for i, model in enumerate(models):
+        min_epochs = []
+        for thresh in thresholds:
+            ep_list = []
+            for task in pos_tasks:
+                md = results.get(task, {}).get("models", {}).get(model, {})
+                history = md.get("history", [])
+                for h in history:
+                    if h.get("test_acc", 0) >= thresh:
+                        ep_list.append(h["epoch"])
+                        break
+            if ep_list:
+                min_epochs.append(np.mean(ep_list))
+            else:
+                min_epochs.append(float("nan"))
+        ax.bar(x + i * width, min_epochs, width,
+               label=MODEL_DISPLAY.get(model, model),
+               color=MODEL_COLORS.get(model, f"C{i}"),
+               edgecolor="white")
+    ax.set_xticks(x + width * (len(models) - 1) / 2)
+    ax.set_xticklabels([f"{t:.0%}" for t in thresholds])
+    ax.set_xlabel("Accuracy Threshold")
+    ax.set_ylabel("Avg Epochs to Reach Threshold")
+    ax.set_title("Min Training Epochs to Reach Threshold")
+    ax.legend(fontsize=7)
+
+    fig.suptitle("Fig 7: Same-Performance Minimum Budget — Resources Required per Accuracy Level\n"
+                 "(positive tasks only)", fontsize=11, y=1.02)
+    fig.tight_layout()
+    fig.savefig(outdir / "fig7_threshold_frontier.png", bbox_inches="tight")
+    plt.close(fig)
+    print("  Saved fig7_threshold_frontier.png")
+
+
+# ─── Figure 8: FLOPs-Adjusted Pareto Frontier ───────────────────────
+def fig8_flops_pareto(results, outdir):
+    """Pareto frontier with estimated FLOPs on x-axis."""
+    tasks = _available_tasks(results)
+    models = _available_models(results)
+    meta = results.get("_metadata", {})
+    n_train = meta.get("n_train", 1000)
+    n_epochs = meta.get("n_epochs", 40)
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+    for model in models:
+        flops_list = []
+        accs = []
+        for task in tasks:
+            md = results.get(task, {}).get("models", {}).get(model, {})
+            pc = md.get("param_count", md.get("cost_vector", {}).get("param_count", 0))
+            acc = md.get("best_test_acc_mean", md.get("best_test_acc", 0))
+            ds = results.get(task, {}).get("data_stats", {})
+            avg_len = ds.get("avg_input_len", 50)
+            if pc > 0 and acc > 0:
+                flops = _estimate_flops(pc, avg_len, n_epochs, n_train)
+                flops_list.append(flops)
+                accs.append(acc)
+        if flops_list:
+            avg_f = np.mean(flops_list)
+            avg_a = np.mean(accs)
+            ax.scatter(flops_list, accs,
+                       color=MODEL_COLORS.get(model, "gray"),
+                       marker=MODEL_MARKERS.get(model, "o"),
+                       s=60, alpha=0.5)
+            ax.scatter([avg_f], [avg_a],
+                       color=MODEL_COLORS.get(model, "gray"),
+                       marker=MODEL_MARKERS.get(model, "o"),
+                       s=200, edgecolors="black", linewidth=1.5,
+                       label=MODEL_DISPLAY.get(model, model), zorder=5)
+    ax.axhline(0.5, color="gray", linestyle="--", linewidth=0.8, alpha=0.5)
+    ax.set_xscale("log")
+    ax.set_xlabel("Estimated Training FLOPs")
+    ax.set_ylabel("Best Test Accuracy")
+    ax.set_ylim(0.35, 1.1)
+    ax.set_title("Fig 8: FLOPs-Adjusted Pareto Frontier")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(outdir / "fig8_flops_pareto.png", bbox_inches="tight")
+    plt.close(fig)
+    print("  Saved fig8_flops_pareto.png")
+
+
 def main():
     # Try latest.json first, then fall back to experiment_results.json
     candidates = [
@@ -559,6 +695,8 @@ def main():
     fig4_pareto_frontier(results, outdir)
     fig5_convergence_speed(results, outdir)
     fig6_loss_landscape(results, outdir)
+    fig7_threshold_frontier(results, outdir)
+    fig8_flops_pareto(results, outdir)
     print("\nRunning statistical significance tests...")
     significance_report(results, outdir)
     print(f"\nAll figures saved to {outdir}/")

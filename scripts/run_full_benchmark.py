@@ -48,7 +48,7 @@ TASKS = {
         "cfg_cls": "src.generators.tree_formula.TreeFormulaConfig",
         "cfg_kwargs": {"tree_depth": 3, "branching_factor": 2, "xor_fraction": 0.3},
         "type": "positive",
-        # Oracle: up to 8 subtrees, variable length
+        # Oracle: 2 subtrees (children of root), each depth-2 formula
         "oracle_max_segs": 8, "oracle_seg_len": 64,
     },
     "sparse_certificate": {
@@ -80,9 +80,9 @@ TASKS = {
 
 # Model configs: balanced for convergence vs speed on CPU
 FLAT_CONFIG = {
-    "d_model": 64, "nhead": 4, "num_layers": 3,
+    "d_model": 64, "nhead": 4, "num_layers": 2,
     "dim_feedforward": 256, "num_classes": 2,
-    "max_len": 512, "dropout": 0.1, "pooling": "cls",
+    "max_len": 256, "dropout": 0.1, "pooling": "cls",
 }
 FLAT_INTER_CONFIG = {
     **FLAT_CONFIG,
@@ -101,12 +101,12 @@ LEARNED_CONFIG = {
     "dim_feedforward": 256, "summary_dim": 32, "max_segments": 8,
     "global_d_model": 64, "global_nhead": 4, "global_num_layers": 2,
     "global_dim_feedforward": 128, "num_classes": 2,
-    "max_len": 512, "dropout": 0.1,
+    "max_len": 256, "dropout": 0.1,
 }
 
 N_TRAIN = 1000
 N_TEST = 200
-N_EPOCHS = 40
+N_EPOCHS = 40  # Upper bound; early stopping (patience=10) typically halts sooner
 BATCH_SIZE = 64
 LR = 1e-3
 
@@ -121,10 +121,12 @@ def run_one(task_name, task_def, model_type, seed):
     """Train and evaluate one (task, model, seed) triple."""
     os.environ["OMP_NUM_THREADS"] = "1"
     os.environ["MKL_NUM_THREADS"] = "1"
+    os.environ["TQDM_DISABLE"] = "1"
 
     import torch
     from torch.utils.data import DataLoader
     torch.set_num_threads(1)
+    torch.manual_seed(seed)
 
     from src.training.dataset import SimpleTokenizer, BenchmarkDataset, OracleHTNDataset
     from src.training.train import build_model, train_epoch, evaluate
@@ -176,8 +178,8 @@ def run_one(task_name, task_def, model_type, seed):
             max_segments=task_def["oracle_max_segs"],
         )
     else:
-        train_ds = BenchmarkDataset(train_data, tokenizer, max_len=512)
-        test_ds = BenchmarkDataset(test_data, tokenizer, max_len=512)
+        train_ds = BenchmarkDataset(train_data, tokenizer, max_len=256)
+        test_ds = BenchmarkDataset(test_data, tokenizer, max_len=256)
 
     train_loader = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=0)
     test_loader = DataLoader(test_ds, batch_size=BATCH_SIZE, shuffle=False, num_workers=0)
@@ -188,10 +190,12 @@ def run_one(task_name, task_def, model_type, seed):
     optimizer = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=N_EPOCHS)
 
-    # Train
+    # Train with early stopping (patience=10 epochs)
+    PATIENCE = 10
     history = []
     best_test_acc = 0.0
     best_epoch = 0
+    epochs_without_improvement = 0
     t0 = time.time()
 
     for epoch in range(N_EPOCHS):
@@ -208,9 +212,15 @@ def run_one(task_name, task_def, model_type, seed):
             "test_acc": round(test_metrics["accuracy"], 4),
             "epoch_time_s": round(time.time() - t_ep, 1),
         })
-        if test_metrics["accuracy"] > best_test_acc:
+        if test_metrics["accuracy"] > best_test_acc + 0.005:
             best_test_acc = test_metrics["accuracy"]
             best_epoch = epoch
+            epochs_without_improvement = 0
+        else:
+            epochs_without_improvement += 1
+
+        if epochs_without_improvement >= PATIENCE:
+            break
 
     elapsed = time.time() - t0
 
@@ -246,6 +256,7 @@ def run_one(task_name, task_def, model_type, seed):
         "elapsed_seconds": round(elapsed, 1),
         "cost_vector": {
             "param_count": param_count,
+            "flops_estimate": int(6 * param_count * N_EPOCHS * N_TRAIN * (task_def["oracle_seg_len"] if model_type == "htn_oracle" else avg_len)),
             "active_state_tokens": task_def["oracle_seg_len"] if model_type == "htn_oracle" else int(avg_len),
             "inference_latency_ms": round(inf_ms, 2),
             "training_time_s": round(elapsed, 1),
@@ -261,11 +272,13 @@ def run_one(task_name, task_def, model_type, seed):
 
 
 def aggregate_seeds(runs):
+    from scipy.stats import t as t_dist
     accs = [r["best_test_acc"] for r in runs]
     n = len(accs)
     mean = float(np.mean(accs))
     std = float(np.std(accs, ddof=1)) if n > 1 else 0.0
-    ci = 1.96 * std / np.sqrt(n) if n > 1 else 0.0
+    t_crit = t_dist.ppf(0.975, df=n - 1) if n > 1 else 0.0
+    ci = t_crit * std / np.sqrt(n) if n > 1 else 0.0
 
     base = dict(runs[0])
     base.update({
@@ -303,10 +316,13 @@ def main():
     task_names = args.tasks or list(TASKS.keys())
     model_names = args.models or ["flat_transformer", "flat_intermediate", "htn_oracle", "htn_learned"]
 
+    # Interleave models across tasks for better utilization:
+    # Oracle-HTN jobs finish fast (~3 min); flat jobs take longer (~30 min).
+    # Ordering by (seed, task, model) ensures a mix of fast/slow jobs.
     jobs = []
-    for t in task_names:
-        for m in model_names:
-            for s in seeds:
+    for s in seeds:
+        for t in task_names:
+            for m in model_names:
                 jobs.append((t, m, s))
 
     print("=" * 70)

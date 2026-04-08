@@ -119,7 +119,7 @@ def train_epoch(
     total_correct = 0
     total_samples = 0
 
-    for batch in tqdm(dataloader, desc="Training", leave=False):
+    for batch in tqdm(dataloader, desc="Training", leave=False, disable=os.environ.get("TQDM_DISABLE")):
         optimizer.zero_grad()
 
         if model_type in ("htn_oracle",):
@@ -196,7 +196,7 @@ def evaluate(
     total_correct = 0
     total_samples = 0
 
-    for batch in tqdm(dataloader, desc="Evaluating", leave=False):
+    for batch in tqdm(dataloader, desc="Evaluating", leave=False, disable=os.environ.get("TQDM_DISABLE")):
         if model_type in ("htn_oracle",):
             segment_ids = batch["segment_ids"].to(device)
             segment_masks = batch["segment_masks"].to(device)

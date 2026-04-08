@@ -1,0 +1,58 @@
+================================================================================
+STATISTICAL SIGNIFICANCE REPORT
+================================================================================
+
+Chance: 0.500 ± 0.069 (95% CI, n_test=200)
+Seeds: 3
+
+--- tree_parity [+] ---
+  Flat            mean=0.515±0.017  std=0.015  params= 122,562  p=0.2254 ns
+  Flat+Aux        mean=0.518±0.012  std=0.010  params= 156,868  p=0.0927 ns
+  Oracle-HTN      mean=1.000±0.000  std=0.000  params= 156,644  p=0.0000 ***
+  Learned-HTN     mean=0.515±0.017  std=0.015  params= 217,324  p=0.2254 ns
+
+--- segmented_addition [+] ---
+  Flat            mean=0.540±0.035  std=0.031  params= 271,810  p=0.1567 ns
+  Flat+Aux        mean=0.555±0.020  std=0.018  params= 306,116  p=0.0340 *
+  Oracle-HTN      mean=0.823±0.012  std=0.010  params= 305,892  p=0.0003 ***
+  Learned-HTN     mean=0.535±0.023  std=0.020  params= 366,572  p=0.0938 ns
+
+--- tree_formula [+] ---
+  Flat            mean=0.685±0.076  std=0.030  params= 124,610  p=0.0089 **
+  Flat+Aux        mean=0.687±0.014  std=0.006  params= 158,916  p=0.0003 ***
+  Oracle-HTN      mean=0.710±0.033  std=0.013  params= 158,692  p=0.0013 **
+  Learned-HTN     mean=0.678±0.052  std=0.021  params= 219,372  p=0.0045 **
+
+--- sparse_certificate [+] ---
+  Flat            mean=0.752±0.040  std=0.035  params= 235,010  p=0.0064 **
+  Flat+Aux        mean=0.740±0.057  std=0.050  params= 269,316  p=0.0142 *
+  Oracle-HTN      mean=1.000±0.000  std=0.000  params= 269,092  p=0.0000 ***
+  Learned-HTN     mean=0.720±0.065  std=0.058  params= 329,772  p=0.0221 *
+
+--- crossblock_match [−] ---
+  Flat            mean=0.510±0.011  std=0.010  params= 139,522  p=0.2254 ns
+  Flat+Aux        mean=0.523±0.017  std=0.015  params= 173,828  p=0.1181 ns
+  Oracle-HTN      mean=0.510±0.011  std=0.010  params= 173,604  p=0.2254 ns
+  Learned-HTN     mean=0.510±0.011  std=0.010  params= 234,284  p=0.2254 ns
+
+--- global_hash [−] ---
+  Flat            mean=0.537±0.025  std=0.022  params= 127,554  p=0.1063 ns
+  Flat+Aux        mean=0.542±0.027  std=0.024  params= 161,860  p=0.0926 ns
+  Oracle-HTN      mean=0.537±0.025  std=0.022  params= 161,636  p=0.1063 ns
+  Learned-HTN     mean=0.537±0.025  std=0.022  params= 222,316  p=0.1063 ns
+
+
+--- PAIRWISE: Oracle-HTN vs Flat Transformer ---
+  tree_parity               [+]  diff=+0.485  p=0.0000  ***
+  segmented_addition        [+]  diff=+0.283  p=0.0001  ***
+  tree_formula              [+]  diff=+0.025  p=0.2617  ns
+  sparse_certificate        [+]  diff=+0.248  p=0.0003  ***
+  crossblock_match          [−]  diff=+0.000  p=1.0000  ns
+  global_hash               [−]  diff=+0.000  p=1.0000  ns
+
+
+--- SEPARATION SUMMARY ---
+  Flat             pos_avg=0.623  neg_avg=0.523  gap=+0.100
+  Flat+Aux         pos_avg=0.625  neg_avg=0.532  gap=+0.093
+  Oracle-HTN       pos_avg=0.883  neg_avg=0.523  gap=+0.360
+  Learned-HTN      pos_avg=0.612  neg_avg=0.523  gap=+0.089
