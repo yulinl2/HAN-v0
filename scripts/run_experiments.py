@@ -415,7 +415,9 @@ def main():
     print(f"  CPUs:        {cpu_count}")
     print(f"  Memory:      {mem_gb:.1f} GB available")
     print(f"  Workers:     {max_workers} (parallel processes)")
-    print(f"  Jobs:        {total_jobs} ({len(task_names)} tasks x {len(model_names)} models)")
+    valid_tasks = len(set(t for t, _ in jobs))
+    valid_models = len(set(m for _, m in jobs))
+    print(f"  Jobs:        {total_jobs} ({valid_tasks} tasks x {valid_models} models)")
     print(f"  Seed:        {args.seed}")
     print("=" * 70)
 
@@ -448,7 +450,6 @@ def main():
             try:
                 result = future.result()
             except Exception as e:
-                print(f"  [{completed}/{total_jobs}] FAILED {task_name}/{model_type}: {e}")
                 result = {
                     "task": task_name, "model_type": model_type,
                     "error": str(e),
@@ -464,10 +465,9 @@ def main():
                 results_by_task[task_name]["models"][model_type] = {
                     "error": result["error"],
                 }
-                elapsed_str = f"{result.get('elapsed_seconds', 0):.0f}s"
                 print(
                     f"  [{completed}/{total_jobs}] ERROR  {task_name:>22}/{model_type:<22} "
-                    f"{result['error']}  ({elapsed_str})"
+                    f"{result['error']}"
                 )
                 continue
 

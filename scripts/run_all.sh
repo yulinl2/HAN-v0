@@ -29,6 +29,7 @@ TASK_SCRIPTS=(
 PIDS=()
 LOGS=()
 RUNNING=0
+FAIL=0
 
 mkdir -p logs
 
@@ -41,7 +42,10 @@ for script in "${TASK_SCRIPTS[@]}"; do
         # Wait for any child to finish
         for i in "${!PIDS[@]}"; do
             if ! kill -0 "${PIDS[$i]}" 2>/dev/null; then
-                wait "${PIDS[$i]}" || echo "WARNING: ${LOGS[$i]} exited non-zero"
+                if ! wait "${PIDS[$i]}"; then
+                    echo "FAILED: see ${LOGS[$i]}"
+                    FAIL=1
+                fi
                 unset 'PIDS[$i]'
                 unset 'LOGS[$i]'
                 RUNNING=$((RUNNING - 1))
@@ -61,7 +65,6 @@ for script in "${TASK_SCRIPTS[@]}"; do
 done
 
 # Wait for all remaining jobs
-FAIL=0
 for i in "${!PIDS[@]}"; do
     if ! wait "${PIDS[$i]}"; then
         echo "FAILED: see ${LOGS[$i]}"
