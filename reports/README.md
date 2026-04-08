@@ -49,6 +49,7 @@ python scripts/run_experiments.py --scale full --output reports/results/my_run.j
 |------|------|-------|
 | `sessions/train_time_analysis.md` | 2026-04-07 | HTN train-time separation analysis |
 | `sessions/parallelization.md` | 2026-04-08 | Parallel benchmark: 3.7x on 4 CPUs, projections to 32 cores |
+| `sessions/budget_analysis.md` | 2026-04-08 | CPU-hours, memory, disk, cloud costs, scaling strategy |
 
 ## Bug History
 
