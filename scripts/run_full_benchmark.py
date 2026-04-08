@@ -32,22 +32,24 @@ TASKS = {
         "cfg_cls": "src.generators.tree_parity.TreeParityConfig",
         "cfg_kwargs": {"num_blocks": 4, "block_size": 8, "num_relevant_per_block": 3},
         "type": "positive",
-        # Oracle: 4 segments, ~8 tokens each
-        "oracle_max_segs": 8, "oracle_seg_len": 32,
+        # Oracle: 4 segments of ~8 tokens each (tight fit)
+        "oracle_max_segs": 4, "oracle_seg_len": 16,
     },
     "segmented_addition": {
         "gen_cls": "src.generators.segmented_addition.SegmentedAdditionGenerator",
         "cfg_cls": "src.generators.segmented_addition.SegmentedAdditionConfig",
         "cfg_kwargs": {"total_bits": 16, "chunk_size": 4, "carry_density_mode": "mixed"},
         "type": "positive",
-        "oracle_max_segs": 8, "oracle_seg_len": 32,
+        # Oracle: 4 chunks with ~8 tokens each
+        "oracle_max_segs": 4, "oracle_seg_len": 16,
     },
     "tree_formula": {
         "gen_cls": "src.generators.tree_formula.TreeFormulaGenerator",
         "cfg_cls": "src.generators.tree_formula.TreeFormulaConfig",
         "cfg_kwargs": {"tree_depth": 3, "branching_factor": 2, "xor_fraction": 0.3},
         "type": "positive",
-        "oracle_max_segs": 16, "oracle_seg_len": 64,
+        # Oracle: up to 8 subtrees, variable length
+        "oracle_max_segs": 8, "oracle_seg_len": 64,
     },
     "sparse_certificate": {
         "gen_cls": "src.generators.sparse_certificate.SparseCertificateGenerator",
@@ -55,21 +57,24 @@ TASKS = {
         "cfg_kwargs": {"num_docs": 8, "num_relevant_docs": 3, "certificate_type": "checksum",
                        "aggregator_rule": "exists_k", "aggregator_k": 2},
         "type": "positive",
-        "oracle_max_segs": 16, "oracle_seg_len": 64,
+        # Oracle: 8 docs
+        "oracle_max_segs": 8, "oracle_seg_len": 64,
     },
     "crossblock_match": {
         "gen_cls": "src.generators.crossblock_match.CrossBlockMatchGenerator",
         "cfg_cls": "src.generators.crossblock_match.CrossBlockMatchConfig",
         "cfg_kwargs": {"num_blocks": 8, "block_size": 8, "interaction_rule": "popcount_mod3"},
         "type": "negative_control",
-        "oracle_max_segs": 8, "oracle_seg_len": 32,
+        # Oracle: 4 pairs (8 blocks / 2)
+        "oracle_max_segs": 4, "oracle_seg_len": 32,
     },
     "global_hash": {
         "gen_cls": "src.generators.global_hash.GlobalHashGenerator",
         "cfg_cls": "src.generators.global_hash.GlobalHashConfig",
         "cfg_kwargs": {"sequence_length": 32, "vocab_size": 16, "modulus": 97},
         "type": "negative_control",
-        "oracle_max_segs": 8, "oracle_seg_len": 64,
+        # Oracle: 4-8 chunks (fallback: split by newlines)
+        "oracle_max_segs": 8, "oracle_seg_len": 32,
     },
 }
 
@@ -99,9 +104,9 @@ LEARNED_CONFIG = {
     "max_len": 512, "dropout": 0.1,
 }
 
-N_TRAIN = 2000
-N_TEST = 500
-N_EPOCHS = 60
+N_TRAIN = 1000
+N_TEST = 200
+N_EPOCHS = 40
 BATCH_SIZE = 64
 LR = 1e-3
 
