@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Generate all analysis figures from experiment_results.json.
+"""Generate all analysis figures and statistical summaries.
 
-Produces:
-  reports/plots/fig1_accuracy_overview.png   — Best test accuracy bar chart
-  reports/plots/fig2_training_curves.png     — Loss curves (6 tasks × 4 models)
-  reports/plots/fig3_test_accuracy_curves.png — Test acc over epochs
-  reports/plots/fig4_overfitting_diagnostic.png — Train-test loss gap
-  reports/plots/fig5_convergence_speed.png   — Epochs to 90%+ train acc
-  reports/plots/fig6_loss_landscape.png      — Final train vs test loss scatter
+Reads multi-seed experiment results from reports/results/latest.json and
+produces the full set of plots specified in the benchmark program:
+
+  1. Fixed-budget accuracy comparison (bar chart with CI)
+  2. Training curves (loss + accuracy per task)
+  3. Separation diagnostic (positive vs negative tasks)
+  4. Pareto frontier (accuracy vs cost vector components)
+  5. Cost breakdown (param count, FLOPs, latency, active-state)
+  6. Convergence speed (epochs to threshold)
+  7. Statistical significance table
+
+Follows the methodology in docs/bench-proxy-synth/01_HAN_Benchmark_Program.md.
 """
 
 import json
@@ -19,8 +24,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import numpy as np
+from scipy import stats as scipy_stats
 
-# Styling
 plt.rcParams.update({
     "figure.dpi": 150,
     "font.size": 10,
@@ -35,7 +40,6 @@ plt.rcParams.update({
     "grid.alpha": 0.3,
 })
 
-# Canonical ordering and display names
 TASK_ORDER = [
     "tree_parity", "segmented_addition", "tree_formula",
     "sparse_certificate", "crossblock_match", "global_hash",
@@ -56,32 +60,27 @@ TASK_TYPE = {
     "crossblock_match": "negative",
     "global_hash": "negative",
 }
+POSITIVE_TASKS = [t for t in TASK_ORDER if TASK_TYPE[t] == "positive"]
+NEGATIVE_TASKS = [t for t in TASK_ORDER if TASK_TYPE[t] == "negative"]
 
-# Model key mapping (JSON has old han_oracle/han_learned keys)
-MODEL_KEY_MAP = {
-    "flat_transformer": "flat_transformer",
-    "flat_intermediate": "flat_intermediate",
-    "han_oracle": "han_oracle",
-    "han_learned": "han_learned",
-}
-MODEL_ORDER = ["flat_transformer", "flat_intermediate", "han_oracle", "han_learned"]
+MODEL_ORDER = ["flat_transformer", "flat_intermediate", "htn_oracle", "htn_learned"]
 MODEL_DISPLAY = {
     "flat_transformer": "Flat",
     "flat_intermediate": "Flat+Aux",
-    "han_oracle": "Oracle-HTN",
-    "han_learned": "Learned-HTN",
+    "htn_oracle": "Oracle-HTN",
+    "htn_learned": "Learned-HTN",
 }
 MODEL_COLORS = {
     "flat_transformer": "#4C72B0",
     "flat_intermediate": "#55A868",
-    "han_oracle": "#C44E52",
-    "han_learned": "#8172B2",
+    "htn_oracle": "#C44E52",
+    "htn_learned": "#8172B2",
 }
 MODEL_MARKERS = {
     "flat_transformer": "o",
     "flat_intermediate": "s",
-    "han_oracle": "^",
-    "han_learned": "D",
+    "htn_oracle": "^",
+    "htn_learned": "D",
 }
 
 
@@ -90,372 +89,478 @@ def load_results(path: str) -> dict:
         return json.load(f)
 
 
-def binomial_ci_95(n: int, p: float = 0.5) -> float:
-    """Approximate 95% CI half-width for binomial proportion."""
-    return 1.96 * np.sqrt(p * (1 - p) / n)
+def _get_acc(results, task, model, key="best_test_acc_mean"):
+    """Get accuracy, falling back to single-seed key."""
+    md = results.get(task, {}).get("models", {}).get(model, {})
+    return md.get(key, md.get("best_test_acc", 0.0))
 
 
-# ─── Figure 1: Best Test Accuracy Overview ────────────────────────────
-def fig1_accuracy_overview(results: dict, outdir: Path):
-    fig, ax = plt.subplots(figsize=(12, 5))
+def _get_ci(results, task, model):
+    md = results.get(task, {}).get("models", {}).get(model, {})
+    return md.get("best_test_acc_ci95", 0.0)
 
-    n_tasks = len(TASK_ORDER)
-    n_models = len(MODEL_ORDER)
-    bar_width = 0.18
+
+def _get_cost(results, task, model, cost_key):
+    md = results.get(task, {}).get("models", {}).get(model, {})
+    cv = md.get("cost_vector", {})
+    return cv.get(cost_key, 0)
+
+
+def _available_tasks(results):
+    return [t for t in TASK_ORDER if t in results and "models" in results[t]]
+
+
+def _available_models(results):
+    models = set()
+    for task in _available_tasks(results):
+        models.update(results[task].get("models", {}).keys())
+    return [m for m in MODEL_ORDER if m in models]
+
+
+# ─── Figure 1: Fixed-Budget Accuracy Comparison (with CI) ─────────────
+def fig1_accuracy_overview(results, outdir):
+    tasks = _available_tasks(results)
+    models = _available_models(results)
+    n_tasks = len(tasks)
+    n_models = len(models)
+    bar_width = 0.8 / n_models
     x = np.arange(n_tasks)
 
-    # 95% CI band for chance (n=50, p=0.5)
-    ci = binomial_ci_95(50)
+    fig, ax = plt.subplots(figsize=(max(10, n_tasks * 2), 5))
 
-    for i, model in enumerate(MODEL_ORDER):
-        accs = []
-        for task in TASK_ORDER:
-            task_data = results.get(task, {})
-            model_data = task_data.get("models", {}).get(model, {})
-            accs.append(model_data.get("best_test_acc", 0))
+    n_test = results.get("_metadata", {}).get("n_test", 500)
+    chance_ci = 1.96 * np.sqrt(0.5 * 0.5 / n_test)
+
+    for i, model in enumerate(models):
+        accs = [_get_acc(results, t, model) for t in tasks]
+        cis = [_get_ci(results, t, model) for t in tasks]
 
         bars = ax.bar(
             x + i * bar_width, accs, bar_width,
-            label=MODEL_DISPLAY[model],
-            color=MODEL_COLORS[model],
+            yerr=cis, capsize=3,
+            label=MODEL_DISPLAY.get(model, model),
+            color=MODEL_COLORS.get(model, f"C{i}"),
             edgecolor="white", linewidth=0.5,
         )
-        # Value labels on bars
         for bar, acc in zip(bars, accs):
             if acc > 0:
-                ax.text(
-                    bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.01,
-                    f"{acc:.2f}", ha="center", va="bottom", fontsize=7,
-                )
+                ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.02,
+                        f"{acc:.2f}", ha="center", va="bottom", fontsize=7)
 
-    # Chance line + CI band
-    ax.axhline(0.5, color="gray", linestyle="--", linewidth=1, alpha=0.7, label="Chance (0.50)")
-    ax.axhspan(0.5 - ci, 0.5 + ci, alpha=0.08, color="gray", label=f"95% CI (n=50)")
+    ax.axhline(0.5, color="gray", linestyle="--", linewidth=1, alpha=0.7)
+    ax.axhspan(0.5 - chance_ci, 0.5 + chance_ci, alpha=0.08, color="gray",
+               label=f"Chance 95% CI (n={n_test})")
 
-    # Separator between positive and negative tasks
-    ax.axvline(3.5 + bar_width * 1.5, color="black", linestyle=":", linewidth=1, alpha=0.4)
-    ax.text(1.5, 1.03, "POSITIVE (decomposable)", ha="center", fontsize=9,
-            fontstyle="italic", color="#333")
-    ax.text(4.5, 1.03, "NEGATIVE\n(non-decomposable)", ha="center", fontsize=8,
-            fontstyle="italic", color="#333")
+    # Positive/negative separator
+    n_pos = sum(1 for t in tasks if TASK_TYPE.get(t) == "positive")
+    if 0 < n_pos < n_tasks:
+        ax.axvline(n_pos - 0.5 + bar_width * (n_models - 1) / 2,
+                   color="black", linestyle=":", linewidth=1, alpha=0.4)
 
+    meta = results.get("_metadata", {})
+    n_seeds = meta.get("n_seeds", 1)
     ax.set_xticks(x + bar_width * (n_models - 1) / 2)
-    ax.set_xticklabels([TASK_DISPLAY[t] for t in TASK_ORDER])
+    ax.set_xticklabels([TASK_DISPLAY.get(t, t) for t in tasks])
     ax.set_ylabel("Best Test Accuracy")
-    ax.set_ylim(0, 1.12)
-    ax.set_title("Figure 1: Best Test Accuracy by Task and Model (n_train=100, n_test=50, 10 epochs)")
+    ax.set_ylim(0, 1.15)
+    ax.set_title(f"Fig 1: Fixed-Budget Accuracy (n_train={meta.get('n_train','?')}, "
+                 f"n_test={meta.get('n_test','?')}, {meta.get('n_epochs','?')} epochs, "
+                 f"{n_seeds} seeds)")
     ax.legend(loc="upper right", ncol=3, framealpha=0.9)
-
     fig.tight_layout()
     fig.savefig(outdir / "fig1_accuracy_overview.png", bbox_inches="tight")
     plt.close(fig)
-    print(f"  Saved fig1_accuracy_overview.png")
+    print("  Saved fig1_accuracy_overview.png")
 
 
-# ─── Figure 2: Training Loss Curves ──────────────────────────────────
-def fig2_training_curves(results: dict, outdir: Path):
-    fig, axes = plt.subplots(2, 3, figsize=(14, 8), sharey=False)
-    axes = axes.flatten()
+# ─── Figure 2: Training Curves ────────────────────────────────────────
+def fig2_training_curves(results, outdir):
+    tasks = _available_tasks(results)
+    models = _available_models(results)
+    n = len(tasks)
+    ncols = min(3, n)
+    nrows = (n + ncols - 1) // ncols
 
-    for idx, task in enumerate(TASK_ORDER):
-        ax = axes[idx]
+    fig, axes = plt.subplots(nrows, ncols, figsize=(5 * ncols, 4 * nrows), squeeze=False)
+
+    for idx, task in enumerate(tasks):
+        ax = axes[idx // ncols][idx % ncols]
         task_data = results.get(task, {})
 
-        for model in MODEL_ORDER:
-            model_data = task_data.get("models", {}).get(model, {})
-            history = model_data.get("history", [])
+        for model in models:
+            md = task_data.get("models", {}).get(model, {})
+            history = md.get("history", [])
             if not history:
                 continue
             epochs = [h["epoch"] for h in history]
-            train_loss = [h["train_loss"] for h in history]
-            test_loss = [h["test_loss"] for h in history]
-
-            ax.plot(epochs, train_loss, color=MODEL_COLORS[model],
+            ax.plot(epochs, [h["train_acc"] for h in history],
+                    color=MODEL_COLORS.get(model, "gray"),
                     linestyle="-", linewidth=1.5, alpha=0.9,
-                    label=f"{MODEL_DISPLAY[model]} (train)")
-            ax.plot(epochs, test_loss, color=MODEL_COLORS[model],
+                    label=f"{MODEL_DISPLAY.get(model, model)} (train)")
+            ax.plot(epochs, [h["test_acc"] for h in history],
+                    color=MODEL_COLORS.get(model, "gray"),
                     linestyle="--", linewidth=1.2, alpha=0.6,
-                    label=f"{MODEL_DISPLAY[model]} (test)")
+                    label=f"{MODEL_DISPLAY.get(model, model)} (test)")
 
-        # Reference line: -ln(0.5) = 0.693 (chance-level CE)
-        ax.axhline(0.6931, color="gray", linestyle=":", linewidth=0.8, alpha=0.5)
-
-        task_label = TASK_DISPLAY[task].replace("\n", " ")
-        task_type = "+" if TASK_TYPE[task] == "positive" else "−"
-        ax.set_title(f"{task_label} [{task_type}]")
+        ax.axhline(0.5, color="gray", linestyle=":", linewidth=0.8, alpha=0.5)
+        task_label = TASK_DISPLAY.get(task, task).replace("\n", " ")
+        sign = "+" if TASK_TYPE.get(task) == "positive" else "−"
+        ax.set_title(f"{task_label} [{sign}]")
         ax.set_xlabel("Epoch")
-        if idx % 3 == 0:
-            ax.set_ylabel("Loss")
+        ax.set_ylim(0.3, 1.05)
+        if idx % ncols == 0:
+            ax.set_ylabel("Accuracy")
 
-    # Single legend for all subplots
-    handles, labels = axes[0].get_legend_handles_labels()
-    # De-duplicate
+    # Hide unused axes
+    for idx in range(len(tasks), nrows * ncols):
+        axes[idx // ncols][idx % ncols].set_visible(False)
+
+    handles, labels = axes[0][0].get_legend_handles_labels()
     by_label = dict(zip(labels, handles))
     fig.legend(by_label.values(), by_label.keys(),
-               loc="lower center", ncol=4, fontsize=7, bbox_to_anchor=(0.5, -0.02))
-
-    fig.suptitle("Figure 2: Training & Test Loss Curves (solid=train, dashed=test, dotted=chance CE)",
-                 fontsize=12, y=1.01)
+               loc="lower center", ncol=4, fontsize=7, bbox_to_anchor=(0.5, -0.03))
+    fig.suptitle("Fig 2: Training & Test Accuracy (solid=train, dashed=test)", fontsize=12, y=1.01)
     fig.tight_layout()
     fig.savefig(outdir / "fig2_training_curves.png", bbox_inches="tight")
     plt.close(fig)
-    print(f"  Saved fig2_training_curves.png")
+    print("  Saved fig2_training_curves.png")
 
 
-# ─── Figure 3: Test Accuracy Over Epochs ─────────────────────────────
-def fig3_test_accuracy_curves(results: dict, outdir: Path):
-    fig, axes = plt.subplots(2, 3, figsize=(14, 8))
-    axes = axes.flatten()
-
-    ci = binomial_ci_95(50)
-
-    for idx, task in enumerate(TASK_ORDER):
-        ax = axes[idx]
-        task_data = results.get(task, {})
-
-        for model in MODEL_ORDER:
-            model_data = task_data.get("models", {}).get(model, {})
-            history = model_data.get("history", [])
-            if not history:
-                continue
-            epochs = [h["epoch"] for h in history]
-            test_acc = [h["test_acc"] for h in history]
-
-            ax.plot(epochs, test_acc, color=MODEL_COLORS[model],
-                    marker=MODEL_MARKERS[model], markersize=4,
-                    linewidth=1.5, label=MODEL_DISPLAY[model])
-
-        # Chance band
-        ax.axhspan(0.5 - ci, 0.5 + ci, alpha=0.08, color="gray")
-        ax.axhline(0.5, color="gray", linestyle="--", linewidth=0.8, alpha=0.5)
-
-        task_label = TASK_DISPLAY[task].replace("\n", " ")
-        task_type = "+" if TASK_TYPE[task] == "positive" else "−"
-        ax.set_title(f"{task_label} [{task_type}]")
-        ax.set_xlabel("Epoch")
-        ax.set_ylim(0.25, 1.05)
-        if idx % 3 == 0:
-            ax.set_ylabel("Test Accuracy")
-
-    handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=8,
-               bbox_to_anchor=(0.5, -0.02))
-
-    fig.suptitle("Figure 3: Test Accuracy Over Epochs (shaded band = 95% CI at chance, n=50)",
-                 fontsize=12, y=1.01)
-    fig.tight_layout()
-    fig.savefig(outdir / "fig3_test_accuracy_curves.png", bbox_inches="tight")
-    plt.close(fig)
-    print(f"  Saved fig3_test_accuracy_curves.png")
-
-
-# ─── Figure 4: Overfitting Diagnostic ────────────────────────────────
-def fig4_overfitting_diagnostic(results: dict, outdir: Path):
-    """Plot (final_train_loss - final_test_loss) per model per task.
-    Negative = test loss > train loss = generalisation gap (underfitting or overfitting).
-    Positive = train loss > test loss (possible with auxiliary losses).
+# ─── Figure 3: Separation Diagnostic ──────────────────────────────────
+def fig3_separation_diagnostic(results, outdir):
+    """Core scientific plot: positive vs negative tasks per model.
+    For each model, shows avg accuracy on positive tasks vs negative tasks.
+    HAN models should show a large gap; flat models should show a small gap.
     """
-    fig, ax = plt.subplots(figsize=(12, 5))
+    models = _available_models(results)
+    tasks = _available_tasks(results)
+    pos_tasks = [t for t in tasks if TASK_TYPE.get(t) == "positive"]
+    neg_tasks = [t for t in tasks if TASK_TYPE.get(t) == "negative"]
 
-    n_tasks = len(TASK_ORDER)
-    n_models = len(MODEL_ORDER)
-    bar_width = 0.18
-    x = np.arange(n_tasks)
+    if not pos_tasks or not neg_tasks:
+        print("  Skipping fig3 (need both positive and negative tasks)")
+        return
 
-    for i, model in enumerate(MODEL_ORDER):
-        gaps = []
-        for task in TASK_ORDER:
-            task_data = results.get(task, {})
-            model_data = task_data.get("models", {}).get(model, {})
-            history = model_data.get("history", [])
-            if history:
-                final = history[-1]
-                gap = final["test_loss"] - final["train_loss"]
-            else:
-                gap = 0
-            gaps.append(gap)
-
-        ax.bar(
-            x + i * bar_width, gaps, bar_width,
-            label=MODEL_DISPLAY[model],
-            color=MODEL_COLORS[model],
-            edgecolor="white", linewidth=0.5,
-        )
-
-    ax.axhline(0, color="black", linewidth=0.8)
-    ax.set_xticks(x + bar_width * (n_models - 1) / 2)
-    ax.set_xticklabels([TASK_DISPLAY[t] for t in TASK_ORDER])
-    ax.set_ylabel("Generalisation Gap (test_loss − train_loss)")
-    ax.set_title("Figure 4: Generalisation Gap — Positive = test worse than train (overfitting signal)")
-
-    ax.legend(loc="upper right", ncol=2, framealpha=0.9)
-    fig.tight_layout()
-    fig.savefig(outdir / "fig4_overfitting_diagnostic.png", bbox_inches="tight")
-    plt.close(fig)
-    print(f"  Saved fig4_overfitting_diagnostic.png")
-
-
-# ─── Figure 5: Convergence Speed on Segmented Addition ───────────────
-def fig5_convergence_speed(results: dict, outdir: Path):
-    """Segmented addition is the only task where all models succeed.
-    Compare loss convergence speed — the interesting signal here.
-    """
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
 
-    task_data = results.get("segmented_addition", {})
+    # Left: grouped bar chart
+    x = np.arange(len(models))
+    width = 0.35
+    pos_means = []
+    neg_means = []
+    for model in models:
+        pos_accs = [_get_acc(results, t, model) for t in pos_tasks]
+        neg_accs = [_get_acc(results, t, model) for t in neg_tasks]
+        pos_means.append(np.mean(pos_accs))
+        neg_means.append(np.mean(neg_accs))
 
-    for model in MODEL_ORDER:
-        model_data = task_data.get("models", {}).get(model, {})
-        history = model_data.get("history", [])
-        if not history:
-            continue
-        epochs = [h["epoch"] for h in history]
-        train_loss = [h["train_loss"] for h in history]
-        test_loss = [h["test_loss"] for h in history]
-
-        ax1.plot(epochs, train_loss, color=MODEL_COLORS[model],
-                 marker=MODEL_MARKERS[model], markersize=5,
-                 linewidth=2, label=MODEL_DISPLAY[model])
-        ax2.plot(epochs, test_loss, color=MODEL_COLORS[model],
-                 marker=MODEL_MARKERS[model], markersize=5,
-                 linewidth=2, label=MODEL_DISPLAY[model])
-
-    ax1.set_title("Train Loss")
-    ax1.set_xlabel("Epoch")
-    ax1.set_ylabel("Loss")
-    ax1.set_yscale("log")
+    ax1.bar(x - width/2, pos_means, width, label="Positive tasks (avg)",
+            color="#55A868", edgecolor="white")
+    ax1.bar(x + width/2, neg_means, width, label="Negative controls (avg)",
+            color="#C44E52", edgecolor="white")
+    ax1.axhline(0.5, color="gray", linestyle="--", linewidth=0.8, alpha=0.5)
+    ax1.set_xticks(x)
+    ax1.set_xticklabels([MODEL_DISPLAY.get(m, m) for m in models], rotation=15)
+    ax1.set_ylabel("Mean Best Test Accuracy")
+    ax1.set_ylim(0, 1.1)
+    ax1.set_title("Positive vs Negative Task Performance")
     ax1.legend()
 
-    ax2.set_title("Test Loss")
-    ax2.set_xlabel("Epoch")
-    ax2.set_ylabel("Loss")
-    ax2.set_yscale("log")
-    ax2.legend()
+    for i, (p, n) in enumerate(zip(pos_means, neg_means)):
+        ax1.text(i - width/2, p + 0.02, f"{p:.2f}", ha="center", fontsize=8)
+        ax1.text(i + width/2, n + 0.02, f"{n:.2f}", ha="center", fontsize=8)
 
-    fig.suptitle("Figure 5: Segmented Addition — Convergence Speed (log scale)\n"
-                 "All models reach 100% accuracy; loss reveals learning dynamics",
-                 fontsize=11)
+    # Right: separation gap (positive - negative)
+    gaps = [p - n for p, n in zip(pos_means, neg_means)]
+    colors = [MODEL_COLORS.get(m, "gray") for m in models]
+    ax2.bar(x, gaps, 0.6, color=colors, edgecolor="white")
+    ax2.axhline(0, color="black", linewidth=0.8)
+    ax2.set_xticks(x)
+    ax2.set_xticklabels([MODEL_DISPLAY.get(m, m) for m in models], rotation=15)
+    ax2.set_ylabel("Separation Gap (positive − negative)")
+    ax2.set_title("Hierarchical Separation Signal")
+
+    for i, g in enumerate(gaps):
+        ax2.text(i, g + 0.01 * (1 if g >= 0 else -1), f"{g:+.2f}",
+                 ha="center", fontsize=9, fontweight="bold")
+
+    fig.suptitle("Fig 3: Scientific Separation — Does hierarchy help on positive but not negative tasks?",
+                 fontsize=11, y=1.02)
+    fig.tight_layout()
+    fig.savefig(outdir / "fig3_separation_diagnostic.png", bbox_inches="tight")
+    plt.close(fig)
+    print("  Saved fig3_separation_diagnostic.png")
+
+
+# ─── Figure 4: Pareto Frontier (Accuracy vs Cost) ─────────────────────
+def fig4_pareto_frontier(results, outdir):
+    """Pareto frontier: accuracy vs param count and inference latency."""
+    tasks = _available_tasks(results)
+    models = _available_models(results)
+
+    cost_keys = [
+        ("param_count", "Parameter Count", True),
+        ("inference_latency_ms", "Inference Latency (ms)", False),
+        ("active_state_tokens", "Active-State Tokens", False),
+    ]
+
+    fig, axes = plt.subplots(1, len(cost_keys), figsize=(6 * len(cost_keys), 5))
+    if len(cost_keys) == 1:
+        axes = [axes]
+
+    for ax_idx, (cost_key, cost_label, use_log) in enumerate(cost_keys):
+        ax = axes[ax_idx]
+        for model in models:
+            costs = []
+            accs = []
+            for task in tasks:
+                cost = _get_cost(results, task, model, cost_key)
+                acc = _get_acc(results, task, model)
+                if cost > 0 and acc > 0:
+                    costs.append(cost)
+                    accs.append(acc)
+
+            if costs:
+                avg_cost = np.mean(costs)
+                avg_acc = np.mean(accs)
+                ax.scatter(
+                    costs, accs,
+                    color=MODEL_COLORS.get(model, "gray"),
+                    marker=MODEL_MARKERS.get(model, "o"),
+                    s=60, alpha=0.5,
+                )
+                ax.scatter(
+                    [avg_cost], [avg_acc],
+                    color=MODEL_COLORS.get(model, "gray"),
+                    marker=MODEL_MARKERS.get(model, "o"),
+                    s=200, edgecolors="black", linewidth=1.5,
+                    label=MODEL_DISPLAY.get(model, model),
+                    zorder=5,
+                )
+
+        ax.axhline(0.5, color="gray", linestyle="--", linewidth=0.8, alpha=0.5)
+        ax.set_xlabel(cost_label)
+        ax.set_ylabel("Best Test Accuracy")
+        if use_log:
+            ax.set_xscale("log")
+        ax.set_ylim(0.35, 1.1)
+        ax.legend(fontsize=7)
+
+    fig.suptitle("Fig 4: Pareto Frontier — Accuracy vs Cost Vector Components\n"
+                 "(small dots = per-task, large = average across tasks)", fontsize=11, y=1.02)
+    fig.tight_layout()
+    fig.savefig(outdir / "fig4_pareto_frontier.png", bbox_inches="tight")
+    plt.close(fig)
+    print("  Saved fig4_pareto_frontier.png")
+
+
+# ─── Figure 5: Convergence Speed ──────────────────────────────────────
+def fig5_convergence_speed(results, outdir):
+    """Epochs to reach various accuracy thresholds, by model."""
+    tasks = _available_tasks(results)
+    models = _available_models(results)
+    thresholds = [0.6, 0.7, 0.8, 0.9]
+
+    fig, ax = plt.subplots(figsize=(10, 5))
+    x = np.arange(len(thresholds))
+    width = 0.8 / len(models)
+
+    for i, model in enumerate(models):
+        avg_epochs = []
+        for thresh in thresholds:
+            epochs_list = []
+            for task in tasks:
+                md = results.get(task, {}).get("models", {}).get(model, {})
+                history = md.get("history", [])
+                epoch_hit = None
+                for h in history:
+                    if h["test_acc"] >= thresh:
+                        epoch_hit = h["epoch"]
+                        break
+                if epoch_hit is not None:
+                    epochs_list.append(epoch_hit)
+            avg_epochs.append(np.mean(epochs_list) if epochs_list else float("nan"))
+
+        ax.bar(x + i * width, avg_epochs, width,
+               label=MODEL_DISPLAY.get(model, model),
+               color=MODEL_COLORS.get(model, f"C{i}"),
+               edgecolor="white")
+
+    ax.set_xticks(x + width * (len(models) - 1) / 2)
+    ax.set_xticklabels([f"{t:.0%}" for t in thresholds])
+    ax.set_xlabel("Accuracy Threshold")
+    ax.set_ylabel("Avg Epochs to Reach Threshold")
+    ax.set_title("Fig 5: Convergence Speed — Epochs to Reach Accuracy Thresholds")
+    ax.legend()
     fig.tight_layout()
     fig.savefig(outdir / "fig5_convergence_speed.png", bbox_inches="tight")
     plt.close(fig)
-    print(f"  Saved fig5_convergence_speed.png")
+    print("  Saved fig5_convergence_speed.png")
 
 
-# ─── Figure 6: Parameter Count vs Best Test Accuracy ─────────────────
-def fig6_params_vs_accuracy(results: dict, outdir: Path):
-    """Scatter plot: each dot = one (task, model) pair."""
-    fig, ax = plt.subplots(figsize=(10, 6))
+# ─── Figure 6: Loss Landscape ─────────────────────────────────────────
+def fig6_loss_landscape(results, outdir):
+    """Final train loss vs final test loss scatter — overfitting diagnostic."""
+    tasks = _available_tasks(results)
+    models = _available_models(results)
 
-    for model in MODEL_ORDER:
-        params_list = []
-        acc_list = []
-        task_labels = []
-        for task in TASK_ORDER:
-            task_data = results.get(task, {})
-            model_data = task_data.get("models", {}).get(model, {})
-            if "param_count" in model_data and "best_test_acc" in model_data:
-                params_list.append(model_data["param_count"])
-                acc_list.append(model_data["best_test_acc"])
-                task_labels.append(task)
+    fig, ax = plt.subplots(figsize=(8, 8))
 
-        ax.scatter(
-            params_list, acc_list,
-            color=MODEL_COLORS[model],
-            marker=MODEL_MARKERS[model],
-            s=80, label=MODEL_DISPLAY[model],
-            edgecolors="white", linewidth=0.5,
-            zorder=3,
+    for model in models:
+        train_losses = []
+        test_losses = []
+        for task in tasks:
+            md = results.get(task, {}).get("models", {}).get(model, {})
+            history = md.get("history", [])
+            if history:
+                train_losses.append(history[-1]["train_loss"])
+                test_losses.append(history[-1]["test_loss"])
+
+        if train_losses:
+            ax.scatter(train_losses, test_losses,
+                       color=MODEL_COLORS.get(model, "gray"),
+                       marker=MODEL_MARKERS.get(model, "o"),
+                       s=100, label=MODEL_DISPLAY.get(model, model),
+                       edgecolors="white", linewidth=0.5, zorder=3)
+
+    # y=x line (perfect generalization)
+    lims = [0, max(ax.get_xlim()[1], ax.get_ylim()[1])]
+    ax.plot(lims, lims, "k--", alpha=0.3, label="y=x (no gap)")
+    ax.set_xlabel("Final Train Loss")
+    ax.set_ylabel("Final Test Loss")
+    ax.set_title("Fig 6: Train vs Test Loss — Overfitting Diagnostic")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(outdir / "fig6_loss_landscape.png", bbox_inches="tight")
+    plt.close(fig)
+    print("  Saved fig6_loss_landscape.png")
+
+
+# ─── Statistical Significance Report ──────────────────────────────────
+def significance_report(results, outdir):
+    """Compute pairwise significance tests and generate report."""
+    tasks = _available_tasks(results)
+    models = _available_models(results)
+
+    lines = []
+    lines.append("=" * 80)
+    lines.append("STATISTICAL SIGNIFICANCE REPORT")
+    lines.append("=" * 80)
+
+    meta = results.get("_metadata", {})
+    n_test = meta.get("n_test", 500)
+    n_seeds = meta.get("n_seeds", 1)
+    chance_ci = 1.96 * np.sqrt(0.5 * 0.5 / n_test)
+    lines.append(f"\nChance: 0.500 ± {chance_ci:.3f} (95% CI, n_test={n_test})")
+    lines.append(f"Seeds: {n_seeds}")
+
+    # Per-task significance
+    for task in tasks:
+        sign = "+" if TASK_TYPE.get(task) == "positive" else "−"
+        lines.append(f"\n--- {task} [{sign}] ---")
+        for model in models:
+            md = results.get(task, {}).get("models", {}).get(model, {})
+            mean = md.get("best_test_acc_mean", md.get("best_test_acc", 0))
+            ci = md.get("best_test_acc_ci95", 0)
+            std = md.get("best_test_acc_std", 0)
+            accs = md.get("best_test_accs", [mean])
+            params = md.get("param_count", md.get("cost_vector", {}).get("param_count", 0))
+
+            # Test against chance (one-sample t-test)
+            if len(accs) > 1:
+                t_stat, p_val = scipy_stats.ttest_1samp(accs, 0.5)
+                sig = "***" if p_val < 0.001 else ("**" if p_val < 0.01 else ("*" if p_val < 0.05 else "ns"))
+            else:
+                sig = ">" if mean > 0.5 + chance_ci else "ns"
+                p_val = float("nan")
+
+            lines.append(
+                f"  {MODEL_DISPLAY.get(model, model):15s} "
+                f"mean={mean:.3f}±{ci:.3f}  std={std:.3f}  "
+                f"params={params:>8,}  "
+                f"p={p_val:.4f} {sig}"
+            )
+
+    # Pairwise comparisons (Oracle-HTN vs Flat on positive tasks)
+    lines.append("\n\n--- PAIRWISE: Oracle-HTN vs Flat Transformer ---")
+    for task in tasks:
+        oracle_md = results.get(task, {}).get("models", {}).get("htn_oracle", {})
+        flat_md = results.get(task, {}).get("models", {}).get("flat_transformer", {})
+        oracle_accs = oracle_md.get("best_test_accs", [oracle_md.get("best_test_acc", 0)])
+        flat_accs = flat_md.get("best_test_accs", [flat_md.get("best_test_acc", 0)])
+
+        if len(oracle_accs) > 1 and len(flat_accs) > 1:
+            t_stat, p_val = scipy_stats.ttest_ind(oracle_accs, flat_accs)
+            diff = np.mean(oracle_accs) - np.mean(flat_accs)
+            sig = "***" if p_val < 0.001 else ("**" if p_val < 0.01 else ("*" if p_val < 0.05 else "ns"))
+        else:
+            diff = np.mean(oracle_accs) - np.mean(flat_accs)
+            p_val = float("nan")
+            sig = "N/A"
+
+        sign = "+" if TASK_TYPE.get(task) == "positive" else "−"
+        lines.append(
+            f"  {task:25s} [{sign}]  diff={diff:+.3f}  p={p_val:.4f}  {sig}"
         )
 
-    # Chance line
-    ci = binomial_ci_95(50)
-    ax.axhspan(0.5 - ci, 0.5 + ci, alpha=0.08, color="gray")
-    ax.axhline(0.5, color="gray", linestyle="--", linewidth=0.8, alpha=0.5)
+    # Summary: separation signal
+    lines.append("\n\n--- SEPARATION SUMMARY ---")
+    for model in models:
+        pos_accs = [_get_acc(results, t, model) for t in tasks if TASK_TYPE.get(t) == "positive"]
+        neg_accs = [_get_acc(results, t, model) for t in tasks if TASK_TYPE.get(t) == "negative"]
+        if pos_accs and neg_accs:
+            gap = np.mean(pos_accs) - np.mean(neg_accs)
+            lines.append(
+                f"  {MODEL_DISPLAY.get(model, model):15s}  "
+                f"pos_avg={np.mean(pos_accs):.3f}  neg_avg={np.mean(neg_accs):.3f}  "
+                f"gap={gap:+.3f}"
+            )
 
-    ax.set_xlabel("Parameter Count")
-    ax.set_ylabel("Best Test Accuracy")
-    ax.set_title("Figure 6: Parameter Count vs Best Test Accuracy\n"
-                 "(each point = one task×model pair)")
-    ax.set_xscale("log")
-    ax.legend()
-    ax.set_ylim(0.35, 1.1)
+    report_text = "\n".join(lines)
+    print(report_text)
 
-    fig.tight_layout()
-    fig.savefig(outdir / "fig6_params_vs_accuracy.png", bbox_inches="tight")
-    plt.close(fig)
-    print(f"  Saved fig6_params_vs_accuracy.png")
-
-
-# ─── Summary Statistics ──────────────────────────────────────────────
-def print_statistics(results: dict):
-    """Print key statistics for the report."""
-    print("\n" + "=" * 70)
-    print("STATISTICAL SUMMARY")
-    print("=" * 70)
-
-    ci = binomial_ci_95(50)
-    print(f"\n95% CI half-width at chance (n=50): ±{ci:.3f}")
-    print(f"Chance band: [{0.5-ci:.3f}, {0.5+ci:.3f}]")
-    print(f"Any best_test_acc within this band is indistinguishable from chance.\n")
-
-    # Per-task summary
-    for task in TASK_ORDER:
-        task_data = results.get(task, {})
-        print(f"\n--- {task} ({TASK_TYPE[task]}) ---")
-        for model in MODEL_ORDER:
-            md = task_data.get("models", {}).get(model, {})
-            if not md or "history" not in md:
-                continue
-            h = md["history"]
-            best_test = md.get("best_test_acc", 0)
-            final_train = h[-1]["train_acc"]
-            final_test = h[-1]["test_acc"]
-            final_train_loss = h[-1]["train_loss"]
-            final_test_loss = h[-1]["test_loss"]
-            gap = final_test_loss - final_train_loss
-            params = md.get("param_count", 0)
-
-            above_chance = "***" if best_test > 0.5 + ci else ("*" if best_test > 0.5 else "")
-            print(f"  {MODEL_DISPLAY[model]:15s}  params={params:>7,}  "
-                  f"best_test={best_test:.2f}{above_chance:3s}  "
-                  f"final_train={final_train:.2f}  final_test={final_test:.2f}  "
-                  f"gen_gap={gap:+.4f}")
-
-    # Summary table: how many tasks does each model beat chance on?
-    print("\n\nTasks where best_test_acc > chance + 95% CI:")
-    for model in MODEL_ORDER:
-        count = 0
-        tasks_above = []
-        for task in TASK_ORDER:
-            md = results.get(task, {}).get("models", {}).get(model, {})
-            if md.get("best_test_acc", 0) > 0.5 + ci:
-                count += 1
-                tasks_above.append(task)
-        print(f"  {MODEL_DISPLAY[model]:15s}: {count}/6  {tasks_above}")
+    # Save report
+    report_path = outdir / "significance_report.txt"
+    with open(report_path, "w") as f:
+        f.write(report_text)
+    print(f"\n  Saved {report_path}")
 
 
 def main():
-    results_path = Path("reports/experiment_results.json")
-    if not results_path.exists():
-        print(f"ERROR: {results_path} not found")
+    # Try latest.json first, then fall back to experiment_results.json
+    candidates = [
+        Path("reports/results/latest.json"),
+        Path("reports/experiment_results.json"),
+    ]
+    # Also accept command-line argument
+    if len(sys.argv) > 1:
+        candidates.insert(0, Path(sys.argv[1]))
+
+    results_path = None
+    for p in candidates:
+        if p.exists():
+            results_path = p
+            break
+
+    if results_path is None:
+        print("ERROR: No results file found. Run experiments first.")
         sys.exit(1)
 
-    results = load_results(results_path)
-
-    # Remove metadata key
-    results = {k: v for k, v in results.items() if not k.startswith("_")}
+    print(f"Loading results from {results_path}")
+    results = load_results(str(results_path))
 
     outdir = Path("reports/plots")
     outdir.mkdir(parents=True, exist_ok=True)
 
-    print("Generating analysis figures...")
+    print("\nGenerating analysis figures...")
     fig1_accuracy_overview(results, outdir)
     fig2_training_curves(results, outdir)
-    fig3_test_accuracy_curves(results, outdir)
-    fig4_overfitting_diagnostic(results, outdir)
+    fig3_separation_diagnostic(results, outdir)
+    fig4_pareto_frontier(results, outdir)
     fig5_convergence_speed(results, outdir)
-    fig6_params_vs_accuracy(results, outdir)
-    print_statistics(results)
+    fig6_loss_landscape(results, outdir)
+    print("\nRunning statistical significance tests...")
+    significance_report(results, outdir)
     print(f"\nAll figures saved to {outdir}/")
 
 

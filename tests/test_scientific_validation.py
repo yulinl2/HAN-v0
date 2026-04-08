@@ -87,11 +87,14 @@ class TestLabelDistributions:
         ratio = counts["1"] / N_LARGE
         assert 0.3 < ratio < 0.7, f"Tree parity heavily biased: {counts}"
 
-    def test_segmented_addition_diverse(self):
+    def test_segmented_addition_balanced(self):
+        """Carry-out flag should be reasonably balanced."""
         gen = SegmentedAdditionGenerator(SegmentedAdditionConfig(total_bits=8), seed=42)
         ds = gen.generate_dataset("test", N_LARGE, base_seed=0)
-        unique_targets = len(set(ex.target for ex in ds))
-        assert unique_targets > 30, f"Too few unique sum targets: {unique_targets}"
+        counts = Counter(ex.target for ex in ds)
+        assert set(counts.keys()) == {"0", "1"}, f"Expected binary targets: {counts}"
+        ratio = counts["1"] / N_LARGE
+        assert 0.2 < ratio < 0.8, f"Carry-out heavily biased: {counts}"
 
     def test_tree_formula_balanced(self):
         gen = TreeFormulaGenerator(seed=42)
@@ -141,22 +144,20 @@ class TestCompositionalStructure:
                 f"Local summaries insufficient: parities={parities}, target={ex.target}"
 
     def test_segmented_addition_carries_sufficient(self):
-        """Chunk sums + carries should reconstruct the full sum."""
+        """Chunk carries determine the final carry-out (the target)."""
         cfg = SegmentedAdditionConfig(total_bits=16, chunk_size=4, seed=42)
         gen = SegmentedAdditionGenerator(cfg, seed=42)
         ds = gen.generate_dataset("test", 100, base_seed=0)
         for ex in ds:
             chunks = ex.raw_structured_input["chunks"]
-            # Chunks are stored MSB-first (highest chunk_id first)
-            # Concatenate in stored order (MSB to LSB)
-            reconstructed = "".join(c["sum_chunk"] for c in chunks)
-            # Add leading carry from the highest chunk
-            if chunks and chunks[0]["carry_out"]:
-                reconstructed = "1" + reconstructed
-            recon_val = int(reconstructed, 2) if reconstructed else 0
-            target_val = int(ex.target, 2) if ex.target else 0
-            assert recon_val == target_val, \
-                f"Chunk reconstruction failed: {recon_val} != {target_val}"
+            # The MSB chunk's carry_out is the final overflow bit
+            # which should match the binary target
+            if chunks:
+                final_carry = str(chunks[0]["carry_out"])
+            else:
+                final_carry = "0"
+            assert final_carry == ex.target, \
+                f"Carry-out mismatch: {final_carry} != {ex.target}"
 
     def test_tree_formula_subtree_values_consistent(self):
         """Node values should be consistent with gate evaluation."""
