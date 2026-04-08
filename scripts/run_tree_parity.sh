@@ -6,6 +6,13 @@ DATA_DIR="data/${TASK}"
 RESULTS_DIR="results/${TASK}"
 SEED=42
 
+# Limit intra-op threads per process to avoid CPU oversubscription when
+# running multiple trainings concurrently.
+export OMP_NUM_THREADS=1
+export MKL_NUM_THREADS=1
+export OPENBLAS_NUM_THREADS=1
+export TRAIN_MULTI_PROCESS=1
+
 echo "=== Generating ${TASK} data ==="
 python -m src.generators.tree_parity \
     --output "${DATA_DIR}/" \

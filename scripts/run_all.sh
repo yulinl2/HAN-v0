@@ -6,7 +6,12 @@ echo "HAN Separation Benchmark - Full Run"
 echo "============================================"
 
 NCPU=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)
-MAX_PARALLEL=${MAX_PARALLEL:-$NCPU}
+MODELS_PER_TASK=4
+DEFAULT_MAX_PARALLEL=$((NCPU / MODELS_PER_TASK))
+if (( DEFAULT_MAX_PARALLEL < 1 )); then
+    DEFAULT_MAX_PARALLEL=1
+fi
+MAX_PARALLEL=${MAX_PARALLEL:-$DEFAULT_MAX_PARALLEL}
 
 echo "Available CPUs: ${NCPU}, parallel tasks: ${MAX_PARALLEL}"
 echo ""

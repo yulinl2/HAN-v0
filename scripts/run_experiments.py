@@ -272,8 +272,10 @@ def _worker_run_model(
 
     # Build datasets
     if model_type == "htn_oracle":
-        train_ds = OracleHTNDataset(train_data, tokenizer, max_seg_len=64, max_segments=16)
-        test_ds = OracleHTNDataset(test_data, tokenizer, max_seg_len=64, max_segments=16)
+        oracle_seg_len = config.get("max_local_len", 64)
+        oracle_max_segs = config.get("max_segments", 16)
+        train_ds = OracleHTNDataset(train_data, tokenizer, max_seg_len=oracle_seg_len, max_segments=oracle_max_segs)
+        test_ds = OracleHTNDataset(test_data, tokenizer, max_seg_len=oracle_seg_len, max_segments=oracle_max_segs)
     else:
         max_len = config.get("max_len", 512)
         train_ds = BenchmarkDataset(train_data, tokenizer, max_len=max_len)
@@ -462,6 +464,11 @@ def main():
                 results_by_task[task_name]["models"][model_type] = {
                     "error": result["error"],
                 }
+                elapsed_str = f"{result.get('elapsed_seconds', 0):.0f}s"
+                print(
+                    f"  [{completed}/{total_jobs}] ERROR  {task_name:>22}/{model_type:<22} "
+                    f"{result['error']}  ({elapsed_str})"
+                )
                 continue
 
             # Store data stats once per task (first model to finish sets it)

@@ -277,9 +277,25 @@ def train(
         train_dataset = BenchmarkDataset(train_examples, tokenizer, max_len, encode_mode)
         test_dataset = BenchmarkDataset(test_examples, tokenizer, max_len, encode_mode)
 
-    # Use num_workers>0 when running a single training process;
-    # keep 0 when many processes are already saturating CPU cores.
-    dl_workers = min(2, max(0, (os.cpu_count() or 1) - 1))
+    # Determine DataLoader num_workers:
+    # - TRAIN_NUM_WORKERS env var overrides everything.
+    # - Default to 0 in multi-process environments (distributed or parallel
+    #   script runs) to avoid CPU/process oversubscription.
+    # - Otherwise use a small heuristic for single-process runs.
+    env_num_workers = os.getenv("TRAIN_NUM_WORKERS")
+    if env_num_workers is not None:
+        dl_workers = max(0, int(env_num_workers))
+    else:
+        world_size = max(
+            int(os.getenv("WORLD_SIZE", "1")),
+            int(os.getenv("LOCAL_WORLD_SIZE", "1")),
+            int(os.getenv("SLURM_NTASKS", "1")),
+        )
+        multi_process = os.getenv("TRAIN_MULTI_PROCESS", "").lower() in {"1", "true", "yes", "on"}
+        if world_size > 1 or multi_process:
+            dl_workers = 0
+        else:
+            dl_workers = min(2, max(0, (os.cpu_count() or 1) - 1))
     train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, num_workers=dl_workers)
     test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False, num_workers=dl_workers)
 
