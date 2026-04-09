@@ -5,3 +5,9 @@ planner:
 coder:
   model: gpt-4o-mini
   system_prompt: "You write Python code..."
+
+critic:
+  model: gpt-4o-mini
+
+retriever:
+  model: gpt-4o-mini

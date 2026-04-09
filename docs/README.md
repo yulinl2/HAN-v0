@@ -159,10 +159,12 @@ Perfect for later visualization.
 
 Human-friendly resources:
 
-* architecture diagram
-* research notes
-* future ideas
-* exported notebooks
+* [`docs/README.md`](README.md) — repository layout & setup guide (this file)
+* [`docs/progress.md`](progress.md) — ✅ done checklist + 🔧 TO-DO milestones
+* [`docs/theory.md`](theory.md) — architecture description, pseudocode, and mathematical training scheme (for paper drafting)
+* [`docs/models.md`](models.md) — which base models to use per atom, how to configure them, cost guide
+* [`docs/dev_guide.md`](dev_guide.md) — dev strategy: DOs/DON'Ts, reusable workflows, LLM-dev pitfalls
+* `docs/han_layers.svg` — architecture diagram (placeholder; update when topology stabilises)
 
 ---
 
@@ -195,9 +197,16 @@ export OPENAI_API_KEY=...
 python experiments/run_experiment.py --config configs/env.yaml
 ```
 
-### 5️⃣ View logs in real time
+### 5️⃣ View logs and trajectories
 
 ```
+# Pretty step-by-step trace for all files in logs/
+make show-logs
+
+# One line per episode (compact)
+make show-logs-compact
+
+# Or stream a specific NDJSON file as it grows
 tail -f logs/latest.ndjson
 ```
 
