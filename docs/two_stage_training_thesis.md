@@ -105,5 +105,69 @@ If two-stage does NOT help:
 
 ---
 
-*This document should be updated with experimental results once the
-two-stage experiment is complete.*
+## Experimental Results (2026-04-09)
+
+### Stage 1: Pre-train LocalAgent
+- **Dataset**: 4000 single-block examples (4 blocks × 1000 tree_parity instances)
+- **Result**: **1.000 test accuracy** after 1 epoch (4.3s)
+- The LocalAgent trivially learns single-block parity
+
+### Stage 2: Freeze LocalAgent, train router + aggregator
+- **Trainable params**: 195,946 (segmenter + aggregator + summary_net)
+- **Frozen params**: 78,882 (LocalAgent)
+- **Training**: 50 epochs, tau annealing 1.0→0.1, Hungarian-matched aux loss, load-balance loss
+- **Result**: **0.515 test accuracy** (chance level)
+
+### Segment routing never converges
+The segment distributions remain random throughout training:
+```
+Epoch  0: segs=[1, 18, 0, 2, 33, 36, 0, 0]   (lumpy, 2 dominant)
+Epoch 10: segs=[8, 15, 6, 0, 22, 11, 27, 1]   (scattered)
+Epoch 25: segs=[11, 14, 19, 3, 9, 9, 20, 5]   (drifting)
+Epoch 40: segs=[4, 22, 1, 2, 20, 41, 0, 0]    (mode collapse attempt)
+Epoch 45: segs=[3, 18, 11, 2, 14, 1, 40, 1]   (still chaotic)
+```
+The router never discovers the 4-block structure (~22 tokens each).
+
+### Final comparison on tree_parity
+
+| Model | Accuracy | Notes |
+|---|---|---|
+| Oracle-HTN | 1.000 | Ground-truth segment boundaries |
+| **Two-Stage Learned** | **0.515** | Pre-trained agent + learned routing |
+| End-to-End Learned | 0.520 | Everything trained together |
+| Flat Transformer | 0.515 | No hierarchy at all |
+
+### Interpretation
+
+**The two-stage thesis is partially validated but reveals a deeper finding:**
+
+1. **Stage 1 validates the atomic capability thesis** — the LocalAgent
+   achieves perfect accuracy on isolated blocks instantly (1 epoch).
+   Pre-training works.
+
+2. **Stage 2 reveals that routing is the fundamental bottleneck** — even
+   with a perfect frozen agent that provides clean reward signal (correct
+   parity for clean segments, garbage for mixed segments), gradient-based
+   routing via Gumbel-softmax cannot discover discrete partitions.
+
+3. **End-to-end HTN degenerates to a flat model** — the soft routing
+   converges to a smooth average over all tokens. The hierarchical
+   architecture is formally present but functionally equivalent to flat
+   attention. This is because:
+   - The routing function `softmax(W·h)` is smooth
+   - Gradient descent prefers smooth solutions
+   - Discrete partitioning requires a discontinuous function
+   - The Gumbel-softmax trick cannot bridge this gap at scale
+
+4. **Implication for real HAN systems**: Orchestration cannot be learned
+   end-to-end from task loss alone. It requires either:
+   - Explicit structural knowledge (oracle boundaries, human decomposition)
+   - Stronger inductive biases (programs, search-based routing)
+   - Non-gradient optimization (RL, evolutionary, combinatorial search)
+   - This explains why real test-time HAN works: LLMs provide the
+     "oracle" via their pre-trained understanding of task structure
+
+---
+
+*Full experiment log: `reports/results/two_stage_experiment.txt`*
