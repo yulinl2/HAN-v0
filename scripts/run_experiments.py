@@ -361,7 +361,8 @@ def _worker_run_model(
 
     for epoch in range(n_epochs):
         t_train_start = time.time()
-        train_metrics = train_epoch(model, train_loader, optimizer, device, model_type)
+        train_metrics = train_epoch(model, train_loader, optimizer, device, model_type,
+                                    epoch=epoch, n_epochs=n_epochs)
         t_train_end = time.time()
         test_metrics = evaluate(model, test_loader, device, model_type)
         t_eval_end = time.time()

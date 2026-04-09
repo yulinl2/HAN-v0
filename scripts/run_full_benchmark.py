@@ -200,7 +200,8 @@ def run_one(task_name, task_def, model_type, seed):
 
     for epoch in range(N_EPOCHS):
         t_ep = time.time()
-        train_metrics = train_epoch(model, train_loader, optimizer, device, model_type)
+        train_metrics = train_epoch(model, train_loader, optimizer, device, model_type,
+                                    epoch=epoch, n_epochs=N_EPOCHS)
         test_metrics = evaluate(model, test_loader, device, model_type)
         scheduler.step()
 

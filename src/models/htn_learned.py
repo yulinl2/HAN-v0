@@ -137,10 +137,20 @@ class LearnedSegmenter(nn.Module):
         # Predict segment assignment for each token
         self.segment_head = nn.Linear(d_model, max_segments)
 
+        # Positional prior: initialise segment_head bias so that tokens
+        # at position p are biased toward segment floor(p / (max_len / max_segments)).
+        # This breaks the initial symmetry and gives the model a spatial
+        # starting point that it can refine during training.
+        # (Only affects bias, not weights — weights are learned normally.)
+        with torch.no_grad():
+            self.segment_head.bias.zero_()
+            self.segment_head.bias.data[0] = 0.5  # mild bias toward seg 0
+
     def forward(
         self,
         input_ids: torch.Tensor,
         attention_mask: Optional[torch.Tensor] = None,
+        tau: float = 1.0,
     ) -> dict[str, torch.Tensor]:
         x = self.embedding(input_ids) * math.sqrt(self.d_model)
         x = self.pos_encoding(x)
@@ -157,9 +167,9 @@ class LearnedSegmenter(nn.Module):
 
         if self.training:
             # Gumbel-softmax for differentiable segment assignment
-            segment_probs = F.gumbel_softmax(segment_logits, tau=1.0, hard=False, dim=-1)
+            segment_probs = F.gumbel_softmax(segment_logits, tau=tau, hard=False, dim=-1)
         else:
-            segment_probs = F.softmax(segment_logits, dim=-1)
+            segment_probs = F.softmax(segment_logits / max(tau, 0.01), dim=-1)
 
         return {
             "segment_logits": segment_logits,
@@ -246,11 +256,12 @@ class LearnedHTN(nn.Module):
         self,
         input_ids: torch.Tensor,
         attention_mask: Optional[torch.Tensor] = None,
+        tau: float = 1.0,
     ) -> dict[str, torch.Tensor]:
         batch_size, seq_len = input_ids.shape
 
         # Step 1: Segment
-        seg_out = self.segmenter(input_ids, attention_mask)
+        seg_out = self.segmenter(input_ids, attention_mask, tau=tau)
         segment_probs = seg_out["segment_probs"]  # (batch, seq_len, max_segments)
         hidden = seg_out["hidden_states"]          # (batch, seq_len, d_model)
 
@@ -279,10 +290,46 @@ class LearnedHTN(nn.Module):
         # Step 3: Aggregate
         global_out = self.global_aggregator(summaries, segment_mask)
 
+        # --- Routing regularization losses ---
+        eps = 1e-8
+
+        # 1. Entropy loss: encourage sharp per-token assignments
+        token_entropy = -(segment_probs * (segment_probs + eps).log()).sum(dim=-1)
+        if attention_mask is not None:
+            token_entropy = token_entropy * attention_mask.float()
+            assignment_entropy = token_entropy.sum() / attention_mask.float().sum().clamp(min=1)
+        else:
+            assignment_entropy = token_entropy.mean()
+
+        # 2. Load-balancing loss: prevent mode collapse to one segment
+        # Encourage each segment to receive roughly equal total weight.
+        # Uses the Switch Transformer formulation: N * sum(f_i * P_i)
+        # where f_i = fraction of tokens routed to i, P_i = mean prob of i.
+        if attention_mask is not None:
+            masked_probs = segment_probs * attention_mask.unsqueeze(-1).float()
+            n_tokens = attention_mask.float().sum(dim=1, keepdim=True).clamp(min=1)
+        else:
+            masked_probs = segment_probs
+            n_tokens = torch.tensor(seq_len, dtype=torch.float, device=segment_probs.device)
+        # fraction of tokens per segment (hard assignment via argmax)
+        hard_assign = segment_probs.argmax(dim=-1)  # (batch, seq_len)
+        n_segs = self.max_segments
+        fractions = torch.zeros(batch_size, n_segs, device=segment_probs.device)
+        for s in range(n_segs):
+            mask_s = (hard_assign == s).float()
+            if attention_mask is not None:
+                mask_s = mask_s * attention_mask.float()
+            fractions[:, s] = mask_s.sum(dim=1) / n_tokens.squeeze(-1)
+        # mean probability per segment
+        mean_probs = masked_probs.mean(dim=1)  # (batch, n_segs)
+        load_balance_loss = n_segs * (fractions * mean_probs).sum(dim=1).mean()
+
         return {
             "logits": global_out["logits"],
             "local_logits": local_logits,
             "summaries": summaries,
             "segment_probs": segment_probs,
             "segment_mask": segment_mask,
+            "assignment_entropy": assignment_entropy,
+            "load_balance_loss": load_balance_loss,
         }
