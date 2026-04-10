@@ -151,6 +151,9 @@ without. Logistic regression fails at all feature levels (XOR ∉ linear).
   results, complexity bounds, or connections to established literature
   should be added to `docs/parity_learning_complexity.md` (or a new
   doc if the topic is distinct). Keep these curated, not just appended.
+- **Keep CLAUDE.md updated** — when the user establishes new standing
+  guidelines, conventions, or ongoing requirements, add them here so
+  future sessions inherit them.
 
 ## Git Workflow
 
