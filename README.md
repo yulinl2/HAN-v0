@@ -67,6 +67,20 @@ Our results match established complexity theory on parity learning:
 Full theoretical analysis with citations:
 [`docs/parity_learning_complexity.md`](docs/parity_learning_complexity.md).
 
+### 5. Connection to Established Ensemble Methods
+
+HAN's architecture — weak local models composed via coordination — belongs
+to a lineage including Mixture of Experts (Jacobs et al. 1991), Hierarchical
+MoE (Jordan & Jacobs 1994), Stacking (Wolpert 1992), and Boosting (Schapire
+1990). The critical finding: **no established method learns spatial
+decomposition end-to-end from task loss at small scale.** Methods that
+succeed either don't decompose the input (boosting), have decomposition
+given externally (Oracle-HTN, co-training), or use massive scale with
+heuristics (Switch Transformer). The routing problem was already visible
+in the HME literature 30 years ago. Full survey in
+[`docs/parity_learning_complexity.md`](docs/parity_learning_complexity.md)
+(Section 8).
+
 ## Task Families
 
 | # | Family | Type | Summary Type |

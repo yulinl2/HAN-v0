@@ -270,7 +270,156 @@ This theorem is the formal backbone of the HAN separation claim:
 
 ---
 
-## 8. Summary: Theory ↔ Experiment Mapping
+## 8. Hierarchical Ensembles: Composing Weak Models
+
+The HAN architecture — weak local models composed via a coordination
+layer — belongs to a family of hierarchical ensemble methods. Understanding
+where HAN sits in this landscape clarifies what's novel and what's inherited.
+
+### 8.1 Boosting: Sequential Composition over Same Input
+
+**AdaBoost (Freund & Schapire, 1997).** Composes T weak learners (each
+barely better than chance) via re-weighted sequential training.
+
+> **Boosting Theorem (Schapire 1990).** Any weak learner with accuracy
+> ≥ 0.5 + γ can be boosted to arbitrarily high accuracy. The ensemble
+> error drops as exp(-2γ²T).
+
+**Gradient Boosting (Friedman, 2001).** Each weak learner fits the
+*residual* of the previous ensemble — gradient descent in function space.
+Modern variants: XGBoost, LightGBM, CatBoost.
+
+**Connection to HAN:** Boosting composes weak models *sequentially over the
+same input*. HAN composes weak models *in parallel over different input
+partitions*. Boosting can solve tree_parity (our GBT achieves 1.000 with
+50k examples) because each round can correct one more bit of the XOR. But
+boosting provides no spatial decomposition — it doesn't reduce interaction
+order, just adds depth.
+
+### 8.2 Stacking: Hierarchical Meta-Learning
+
+**Stacked Generalization (Wolpert, 1992).** A multi-level architecture:
+
+- Level 0: Train K diverse base models on the data
+- Level 1: Train a meta-learner on the base models' *outputs*
+- Extensible to arbitrary depth (level 2 stacks on level 1, etc.)
+
+This is the closest classical analog to HAN:
+
+| Stacking | HAN |
+|---|---|
+| Level-0 base models | LocalAgents |
+| Meta-learner | GlobalAggregator |
+| Every base model sees full input | Each LocalAgent sees only its segment |
+
+Key difference: stacking's decomposition is *functional* (different model
+types on same input), while HAN's is *spatial* (same model type on different
+input partitions). The spatial decomposition is what provides the exponential
+sample complexity reduction (Section 7).
+
+### 8.3 Mixture of Experts: Gated Routing
+
+**Mixture of Experts (Jacobs, Jordan, Nowlan, Hinton, 1991).** N expert
+networks plus a gating network that routes each input to expert(s).
+Output = weighted sum of expert outputs. Trained end-to-end via EM or
+gradient descent.
+
+**Hierarchical Mixture of Experts (Jordan & Jacobs, 1994).** Tree-structured
+gating: the top gate splits into subtrees, each subtree has its own gate,
+leaves are experts. Trained via EM.
+
+> **HME is the most direct precursor to Learned-HTN.** The parallels are
+> exact:
+
+| HME (1994) | Learned-HTN |
+|---|---|
+| Tree-structured gating | Gumbel-softmax segment router |
+| Expert networks at leaves | LocalAgent per segment |
+| Top-level combination | GlobalAggregator |
+| EM training | Gradient descent + Gumbel-softmax |
+| Soft routing | Soft routing |
+
+**And the same failure mode.** HME was known to struggle when experts need
+to specialize on *disjoint input regions* rather than *different function
+modes*. Soft gating tends toward uniform mixing — the exact degeneration
+our Learned-HTN exhibits. Jordan & Jacobs (1994) noted this and proposed
+hard splits, which never fully solved the problem for gradient-based
+training.
+
+**Switch Transformer (Fedus, Zoph, Shazeer, 2022).** The modern scaled-up
+MoE: sparse top-1 routing with load-balance loss (which our Learned-HTN
+also uses). Sidesteps the routing problem via enormous scale and heuristic
+balancing, not fundamental solutions.
+
+### 8.4 Random Subspace / Feature Bagging
+
+**Random Subspace Method (Ho, 1998).** Each base model sees a *random
+subset of features*. The ensemble aggregates across models with different
+feature views.
+
+This IS spatial decomposition — but random rather than structural. It works
+when useful features are spread uniformly, but fails on tree_parity because
+random feature partitions don't align with block structure. This is
+empirical evidence that structured decomposition (oracle boundaries) is
+essential — random decomposition is insufficient.
+
+### 8.5 Multi-View Learning and Co-Training
+
+**Co-Training (Blum & Mitchell, 1998).** Input is split into multiple
+"views" (feature subsets), each assumed *sufficient* for the task. Separate
+models train on each view and teach each other on unlabeled data.
+
+Co-training's **sufficiency assumption** maps to the HAN thesis's "sufficient
+compositional summary" condition. The difference: co-training assumes each
+view is sufficient for the *full* task, while HAN assumes each segment is
+sufficient for a *local subtask* that composes into the global answer.
+
+### 8.6 Cascade / Rejection Classifiers
+
+**Viola-Jones Cascade (2001).** Chain of increasingly complex weak
+classifiers. Each stage rejects easy negatives; only hard examples reach
+deeper stages. Hierarchical in *depth* (sequential filtering), not in
+*spatial decomposition*.
+
+### 8.7 The Taxonomy
+
+| Method | Input decomp. | Routing | How weak → strong |
+|---|---|---|---|
+| Boosting | None (same input) | Sequential | Residual fitting |
+| Bagging / RF | None (data subsets) | Parallel vote | Variance reduction |
+| Stacking | Functional | Learned meta-model | Complementary errors |
+| **MoE / HME** | **Learned spatial** | **Learned gating** | **Specialization** |
+| Random Subspace | Random spatial | Random | Feature diversity |
+| Co-Training | Given views | Mutual teaching | View sufficiency |
+| Cascade | None | Sequential reject | Easy-first filtering |
+| **Oracle-HTN** | **Structural spatial** | **Given** | **Compositional summaries** |
+| **Learned-HTN** | **Learned spatial** | **Learned (Gumbel)** | **Fails (≈ flat)** |
+
+### 8.8 The Critical Observation
+
+Every method that successfully composes weak models either:
+
+**(a)** Does not decompose the input (boosting, bagging) — sidesteps
+routing entirely, but loses the exponential sample efficiency of
+decomposition.
+
+**(b)** Has the decomposition given or random (Oracle-HTN, co-training,
+random subspace) — gets the benefit of decomposition but requires
+structural knowledge from outside the learning process.
+
+**(c)** Learns routing at enormous scale with heuristics (Switch Transformer,
+GShard) — works in practice via load-balance tricks and massive
+overparameterization, but doesn't solve routing fundamentally.
+
+No established method learns spatial decomposition end-to-end from task loss
+alone at small scale. This is the HAN benchmark's central finding:
+**the routing problem is not an implementation gap — it is a fundamental
+computational barrier** (Section 3), and it was already visible in the
+HME literature 30 years ago.
+
+---
+
+## 9. Summary: Theory ↔ Experiment Mapping
 
 | Theoretical result | Prediction | Our experiment | Match? |
 |---|---|---|---|
@@ -319,3 +468,33 @@ instantiation of well-understood computational learning theory.
 
 8. Kushilevitz, E., Mansour, Y. "Learning decision trees using the Fourier
    spectrum." *SIAM J. Comput.* 22(6), 1993.
+
+9. Schapire, R.E. "The Strength of Weak Learnability." *Machine Learning*
+   5(2), 1990.
+
+10. Freund, Y., Schapire, R.E. "A Decision-Theoretic Generalization of
+    On-Line Learning and an Application to Boosting." *JCSS* 55(1), 1997.
+
+11. Friedman, J.H. "Greedy Function Approximation: A Gradient Boosting
+    Machine." *Annals of Statistics* 29(5), 2001.
+
+12. Wolpert, D.H. "Stacked Generalization." *Neural Networks* 5(2), 1992.
+
+13. Jacobs, R.A., Jordan, M.I., Nowlan, S.J., Hinton, G.E. "Adaptive
+    Mixtures of Local Experts." *Neural Computation* 3(1), 1991.
+
+14. Jordan, M.I., Jacobs, R.A. "Hierarchical Mixtures of Experts and the
+    EM Algorithm." *Neural Computation* 6(2), 1994.
+
+15. Fedus, W., Zoph, B., Shazeer, N. "Switch Transformers: Scaling to
+    Trillion Parameter Models with Simple and Efficient Sparsity."
+    *JMLR* 23(120), 2022.
+
+16. Ho, T.K. "The Random Subspace Method for Constructing Decision Forests."
+    *IEEE TPAMI* 20(8), 1998.
+
+17. Blum, A., Mitchell, T. "Combining Labeled and Unlabeled Data with
+    Co-Training." *COLT 1998.*
+
+18. Viola, P., Jones, M. "Rapid Object Detection using a Boosted Cascade of
+    Simple Features." *CVPR 2001.*
