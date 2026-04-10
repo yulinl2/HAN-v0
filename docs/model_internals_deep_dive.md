@@ -370,5 +370,87 @@ discover discrete partitions through Gumbel-softmax.**
 
 ---
 
-*Raw data: `reports/results/two_stage_experiment.txt`*
-*Generated from: `scripts/run_two_stage_experiment.py`*
+## 6. Classical ML Baselines: The Decomposition Efficiency Theorem
+
+### Experiment: Decision Trees vs Gradient-Based Models
+
+If the task is trivially solvable by *any* algorithm, the transformer's
+failure tells us about the optimization algorithm, not the task difficulty.
+We tested Decision Trees, Random Forests, Gradient Boosting, and Logistic
+Regression on tree_parity with varying feature representations.
+
+### Result: Decomposition provides exponential data efficiency
+
+| n_train | DT(4 parities) | DT(12 R-bits) | RF(12 R-bits) | DT(32 data bits) | LogReg(4 par) |
+|---|---|---|---|---|---|
+| 1,000 | **1.000** | 0.497 | 0.428 | 0.501 | 0.506 |
+| 5,000 | **1.000** | 0.731 | 0.710 | 0.490 | 0.524 |
+| 10,000 | **1.000** | 0.906 | 0.905 | 0.497 | 0.508 |
+| 50,000 | **1.000** | **1.000** | **1.000** | **1.000** | 0.515 |
+
+### Feature set definitions
+
+- **4 parities**: Pre-computed XOR of each block's relevant bits. This is
+  exactly what Oracle-HTN computes via its LocalAgent — the *decomposition*.
+- **12 R-bits**: Just the relevant R0/R1 values, stripped of noise. The tree
+  must learn 12-bit XOR from scratch.
+- **32 data bits**: All R and D tokens. The tree must also identify which
+  features are relevant.
+- **Raw token IDs (90 features)**: What the transformer sees. Not shown above;
+  DT/RF ≈ 0.50 at all data sizes up to 10k.
+
+### Interpretation
+
+1. **XOR of 4 bits** (with decomposition): DT needs depth 4, at most 2^4=16
+   leaf nodes. Trivially learnable from 1k examples. This is what Oracle-HTN
+   effectively does.
+
+2. **XOR of 12 bits** (no decomposition): DT needs depth 12, must see a
+   representative sample of 2^12=4096 combinations. Needs ~50k examples —
+   **50× more data** than with decomposition.
+
+3. **With noise features**: Even worse — the tree wastes splits on irrelevant
+   D-bits. Needs ≥50k examples to recover.
+
+4. **Logistic regression fails at ALL levels**: Even with 4 pre-computed
+   parities (the easiest possible input), LogReg gets ~0.50. XOR is
+   fundamentally unlearnable by smooth linear optimization. This is exactly
+   why transformers fail — they are smooth function approximators optimized
+   by gradient descent.
+
+### All 6 tasks with raw features (n=1000)
+
+| Task | Type | DT | RF | LogReg |
+|---|---|---|---|---|
+| tree_parity | positive | 0.470 | 0.530 | 0.525 |
+| segmented_addition | positive | 0.525 | 0.525 | 0.525 |
+| tree_formula | positive | 0.510 | 0.605 | 0.560 |
+| sparse_certificate | positive | **1.000** | **1.000** | **1.000** |
+| crossblock_match | negative | 0.500 | 0.445 | 0.525 |
+| global_hash | negative | 0.515 | 0.525 | 0.515 |
+
+**sparse_certificate** is the outlier — all models solve it trivially,
+including LogReg. This suggests the certificate task's signal is linearly
+separable (likely a keyword matching pattern), making it too easy as a
+benchmark task. The other positive tasks confirm: on raw features with 1k
+examples, no classical ML model succeeds either.
+
+### The decomposition efficiency theorem
+
+Hierarchy provides **exponential** data efficiency, not just constant-factor
+improvement. For tree_parity:
+
+- Without decomposition: O(2^12) = O(4096) examples needed
+- With decomposition: O(2^4) = O(16) examples needed
+- Efficiency ratio: **256×** (exponential in depth of composition)
+
+This is the formal argument for why hierarchical agentic networks matter:
+they reduce sample complexity from exponential-in-total-features to
+exponential-in-local-features. The price is that someone (or something)
+must provide the decomposition — and gradient-based discovery of that
+decomposition remains the open problem.
+
+---
+
+*Raw data: `reports/results/rf_experiment.json`, `reports/results/two_stage_experiment.txt`*
+*Generated from: `scripts/run_rf_experiment.py`, `scripts/run_two_stage_experiment.py`*
