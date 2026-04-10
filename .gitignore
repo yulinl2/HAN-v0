@@ -188,6 +188,11 @@ cython_debug/
 #  you could uncomment the following to ignore the entire vscode folder
 # .vscode/
 
+# HAN experiment results (large generated data)
+results/run_*/
+results/combined/
+logs/
+
 # Ruff stuff:
 .ruff_cache/
 
