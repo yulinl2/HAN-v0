@@ -143,6 +143,15 @@ without. Logistic regression fails at all feature levels (XOR ∉ linear).
 - Suppress tqdm with `TQDM_DISABLE=1` env var
 - CPU threading: `OMP_NUM_THREADS=1` for parallel benchmark runs
 
+## Standing Maintenance Requirements
+
+- **Keep README.md updated** — whenever new findings, experiments, or
+  insights are added, update the project README to point to them.
+- **Keep math/theory insights documented and curated** — new theoretical
+  results, complexity bounds, or connections to established literature
+  should be added to `docs/parity_learning_complexity.md` (or a new
+  doc if the topic is distinct). Keep these curated, not just appended.
+
 ## Git Workflow
 
 - Main development branch: `claude/review-and-iterate-u4jmA`
