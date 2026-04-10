@@ -4,6 +4,26 @@
 **Context:** Theoretical grounding for the experimental results in the HAN
 separation benchmark.
 
+> **Reading order:** Start with [`docs/model_internals_deep_dive.md`](model_internals_deep_dive.md)
+> for concrete examples and experimental data, then read this document for
+> the theoretical framework that explains those results. For the high-level
+> story, see the [project README](../README.md).
+
+---
+
+## Table of Contents
+
+1. [The Parity Learning Problem](#1-the-parity-learning-problem) — problem definition, our instance
+2. [Statistical Query Lower Bounds](#2-statistical-query-sq-lower-bounds) — why SGD fundamentally fails
+3. [Neural Networks + SGD](#3-neural-networks--sgd-tight-polynomial-bounds) — tight n^O(k) bounds, phase transitions
+4. [Transformers + Chain of Thought](#4-transformers--chain-of-thought) — Oracle-HTN ≈ CoT supervision
+5. [Decision Trees and Fourier Analysis](#5-decision-trees-and-fourier-analysis) — why DT works, why linear fails
+6. [Learning Parity with Noise](#6-learning-parity-with-noise-lpn) — cryptographic hardness
+7. [Decomposition Efficiency Theorem](#7-the-decomposition-efficiency-theorem) — exponential savings formalized
+8. [Hierarchical Ensembles](#8-hierarchical-ensembles-composing-weak-models) — MoE, HME, boosting, stacking, co-training
+9. [Transformer/LLM Boosting](#9-transformerllm-boosting) — modern instantiations and why boosting can't help here
+10. [Theory ↔ Experiment Summary](#10-summary-theory--experiment-mapping) — every finding matched to theory
+
 ---
 
 ## Overview
@@ -419,7 +439,117 @@ HME literature 30 years ago.
 
 ---
 
-## 9. Summary: Theory ↔ Experiment Mapping
+## 9. Transformer/LLM Boosting
+
+Can the boosting paradigm — sequential composition of weak learners — be
+applied with transformers or LLMs as base models? Several recent papers
+explore this, but none solve the routing problem that HAN exposes.
+
+### 9.1 Direct Boosting with LLM Weak Learners
+
+**PromptBoosting (Hou et al., ICML 2023).** The cleanest instantiation.
+Applies classical AdaBoost where each weak learner is a frozen LLM with a
+different verbalizer (label-word mapping). Re-weights examples each round.
+Achieves strong few-shot classification with ~10 forward passes. This is
+textbook boosting with LLM prompts as the weak learner family.
+
+**Gradient-Boosted Neural Networks (Badirli et al., ICLR 2020).** Trains
+neural networks as weak learners in a gradient boosting framework — each
+network fits the residual of the previous ensemble. Not transformer-specific
+but the framework generalizes.
+
+### 9.2 Implicit Boosting: Sequential LLM Refinement
+
+**Self-Refine (Madaan et al., NeurIPS 2023).** LLM generates → critiques →
+refines, iteratively. Each iteration targets the "residual" (errors
+identified by the critique step). Structurally analogous to boosting
+without explicit re-weighting.
+
+**Mixture-of-Agents (Together AI, 2024).** Multiple LLMs in layers: layer
+*i*'s agents see layer *i-1*'s outputs and refine. The sequential
+correction structure directly parallels boosting rounds, though combination
+is via LLM synthesis rather than weighted voting.
+
+**FrugalGPT (Chen et al., 2023).** LLM cascade: queries cheap models first,
+escalates to expensive ones when confidence is low. Related to boosting's
+sequential correction via confidence-based routing (cf. Viola-Jones cascades,
+Section 8.6).
+
+### 9.3 Ensemble / Voting (Closer to Bagging)
+
+**LLM-Blender (Jiang et al., ACL 2023).** PairRanker scores outputs from
+multiple LLMs, GenFuser combines top candidates. More like stacking than
+boosting — no sequential residual fitting.
+
+**Self-Consistency (Wang et al., 2023).** Sample multiple chain-of-thought
+reasoning paths, take majority vote. This is bagging (parallel, equal
+weight), not boosting (sequential, re-weighted). Weighted variants
+approach boosting territory but lack the theoretical guarantees.
+
+### 9.4 The Residual Stream: Transformers as Internal Boosting
+
+An elegant structural observation: **a transformer already IS a boosted
+ensemble internally.**
+
+Each layer adds a residual correction to the hidden state:
+
+```
+h_{l+1} = h_l + Attention(h_l) + FFN(h_l)
+```
+
+Veit et al. (2016) showed ResNets behave like ensembles of shallow
+networks. Huang et al. (2018) formalized this: training residual blocks
+sequentially is theoretically equivalent to functional gradient boosting.
+Each transformer layer is a "boosting round" that makes an incremental
+correction to the residual stream.
+
+Our 2-layer flat transformer is, in this view, already a 2-round boosted
+ensemble — and it still achieves 0.50. Two rounds of boosting are not
+enough for 12-bit XOR.
+
+### 9.5 Why Boosting Can't Help on tree_parity
+
+Classical boosting theory (Schapire 1990) guarantees:
+
+> If a weak learner achieves accuracy ≥ 0.5 + γ for some γ > 0, then
+> T rounds of AdaBoost achieve error ≤ exp(-2γ²T).
+
+But on tree_parity, our flat transformer achieves **exactly 0.50** — the
+weak learning assumption is violated. The base model has zero edge over
+random guessing. This isn't a weak learner — it's a trivial learner.
+
+**You can't boost a coin flip.**
+
+The reason traces back to the SQ lower bound (Section 2): XOR has no
+low-order Fourier component that gradient-based training can detect. No
+amount of re-weighting changes this — re-weighting shifts the data
+distribution, but XOR remains invisible to smooth optimization under
+*any* distribution (this is the key SQ insight).
+
+What CAN help is **decomposition** (Oracle-HTN, DT with block parities) —
+which doesn't boost the same weak model on the same problem, but changes
+the problem structure so each local model faces a tractable subproblem
+where the weak learning assumption IS satisfied.
+
+### 9.6 The Taxonomy Updated
+
+| Method | Base model | Composition | Helps on tree_parity? |
+|---|---|---|---|
+| AdaBoost + DT stumps | Decision stump | Sequential reweight | No (stumps can't beat 0.50 on XOR) |
+| XGBoost + full DT | Decision tree | Sequential residual | Yes (with enough data, ~50k) |
+| PromptBoosting | Frozen LLM | Sequential reweight | Only if LLM already has edge |
+| Self-Refine | Single LLM | Iterative critique | Only if LLM understands task |
+| Mixture-of-Agents | Multiple LLMs | Layered refinement | Only if LLMs bring structural knowledge |
+| **Oracle-HTN** | **LocalAgent** | **Parallel + aggregate** | **Yes (decomposes the problem)** |
+
+The pattern: boosting helps when the base model has *some* edge (γ > 0).
+For parity/XOR, achieving that edge requires either discrete splits (DT)
+or structural knowledge (LLM pre-training, oracle boundaries). Smooth
+gradient-trained models on raw features have γ = 0 — boosting is powerless.
+
+---
+
+## 10. Summary: Theory ↔ Experiment Mapping
 
 | Theoretical result | Prediction | Our experiment | Match? |
 |---|---|---|---|
@@ -498,3 +628,25 @@ instantiation of well-understood computational learning theory.
 
 18. Viola, P., Jones, M. "Rapid Object Detection using a Boosted Cascade of
     Simple Features." *CVPR 2001.*
+
+19. Hou, Y., et al. "PromptBoosting: Black-Box Text Classification with
+    Ten Forward Passes." *ICML 2023.*
+
+20. Badirli, S., et al. "Gradient Boosting Neural Networks: GrowNet."
+    *arXiv:2002.07971, 2020.*
+
+21. Madaan, A., et al. "Self-Refine: Iterative Refinement with
+    Self-Feedback." *NeurIPS 2023.* arXiv:2303.17651.
+
+22. Jiang, D., et al. "LLM-Blender: Ensembling Large Language Models with
+    Pairwise Ranking and Generative Fusion." *ACL 2023.* arXiv:2306.02561.
+
+23. Wang, X., et al. "Self-Consistency Improves Chain of Thought Reasoning
+    in Language Models." *ICLR 2023.* arXiv:2203.11171.
+
+24. Veit, A., Wilber, M., Belongie, S. "Residual Networks Behave Like
+    Ensembles of Relatively Shallow Networks." *NeurIPS 2016.*
+    arXiv:1605.06431.
+
+25. Huang, F., et al. "Learning Deep ResNet Blocks Sequentially using
+    Boosting Theory." *ICML 2018.* arXiv:1706.04964.
