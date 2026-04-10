@@ -125,8 +125,10 @@ without. Logistic regression fails at all feature levels (XOR ∉ linear).
 ## Key Documentation
 
 - `docs/model_internals_deep_dive.md` — Verbatim samples, architecture
-  details, training milestones, weight evolution
+  details, training milestones, weight evolution, classical ML baselines
 - `docs/two_stage_training_thesis.md` — Two-stage training insight + results
+- `docs/parity_learning_complexity.md` — Theoretical complexity of parity
+  learning: SQ bounds, leap complexity, CoT, DT/RF, Fourier analysis
 - `docs/meta_han_demo_story.md` — Report writing itself demonstrated HAN
   thesis (flat agents timed out, hierarchical pipeline succeeded)
 - `reports/BENCHMARK_REPORT.md` — Full scientific report with plots
