@@ -30,6 +30,14 @@ Modules
     provide a stronger learning signal per example, resulting in steeper
     sample-efficiency curves on positive-case tasks.
 
+``plot_budget_frontier``
+    Accuracy vs. parameter count with Pareto frontier overlays.  The
+    central budget-performance diagnostic: hierarchical models should
+    Pareto-dominate flat models on positive-case tasks (achieving equal
+    or higher accuracy at lower parameter budgets) but show no such
+    advantage on negative-control tasks.  Includes a two-panel variant
+    that separates positive and negative task types side by side.
+
 All plotting functions accept a ``results`` dict (model name -> split
 name -> metrics dict) and produce PNG files with consistent styling.
 """
