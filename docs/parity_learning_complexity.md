@@ -4,10 +4,10 @@
 **Context:** Theoretical grounding for the experimental results in the HAN
 separation benchmark.
 
-> **Reading order:** Start with [`docs/model_internals_deep_dive.md`](model_internals_deep_dive.md)
+> **Reading order:** Start with [`docs/model_internals_deep_dive.md`](https://github.com/yulinl2/HAN/blob/claude/review-and-iterate-u4jmA/docs/model_internals_deep_dive.md)
 > for concrete examples and experimental data, then read this document for
 > the theoretical framework that explains those results. For the high-level
-> story, see the [project README](../README.md).
+> story, see the [project README](https://github.com/yulinl2/HAN/blob/claude/review-and-iterate-u4jmA/README.md).
 
 ---
 
