@@ -297,13 +297,42 @@ class OracleHTN(nn.Module):
     ) -> dict[str, torch.Tensor]:
         batch_size, num_segments, seg_len = segment_ids.shape
 
-        # Process each segment with the local agent
-        flat_ids = segment_ids.reshape(batch_size * num_segments, seg_len)
-        flat_masks = segment_masks.reshape(batch_size * num_segments, seg_len)
+        # Only process non-empty segments for efficiency
+        if segment_count_mask is not None:
+            active_mask = segment_count_mask.bool()  # (batch, num_segments)
+            flat_active = active_mask.reshape(-1)     # (batch * num_segments,)
+            flat_ids_all = segment_ids.reshape(batch_size * num_segments, seg_len)
+            flat_masks_all = segment_masks.reshape(batch_size * num_segments, seg_len)
 
-        local_out = self.local_agent(flat_ids, flat_masks)
-        summaries = local_out["summary"].reshape(batch_size, num_segments, -1)
-        local_logits = local_out["local_logits"].reshape(batch_size, num_segments, -1)
+            if flat_active.any():
+                active_ids = flat_ids_all[flat_active]
+                active_masks = flat_masks_all[flat_active]
+                active_out = self.local_agent(active_ids, active_masks)
+
+                # Scatter back into full tensors
+                summary_dim = active_out["summary"].shape[-1]
+                n_classes = active_out["local_logits"].shape[-1]
+                flat_summaries = torch.zeros(batch_size * num_segments, summary_dim,
+                                             device=segment_ids.device)
+                flat_local = torch.zeros(batch_size * num_segments, n_classes,
+                                         device=segment_ids.device)
+                flat_summaries[flat_active] = active_out["summary"]
+                flat_local[flat_active] = active_out["local_logits"]
+            else:
+                summary_dim = self.local_agent.summary_head[-1].out_features
+                flat_summaries = torch.zeros(batch_size * num_segments, summary_dim,
+                                             device=segment_ids.device)
+                flat_local = torch.zeros(batch_size * num_segments, 2,
+                                         device=segment_ids.device)
+
+            summaries = flat_summaries.reshape(batch_size, num_segments, -1)
+            local_logits = flat_local.reshape(batch_size, num_segments, -1)
+        else:
+            flat_ids = segment_ids.reshape(batch_size * num_segments, seg_len)
+            flat_masks = segment_masks.reshape(batch_size * num_segments, seg_len)
+            local_out = self.local_agent(flat_ids, flat_masks)
+            summaries = local_out["summary"].reshape(batch_size, num_segments, -1)
+            local_logits = local_out["local_logits"].reshape(batch_size, num_segments, -1)
 
         # Aggregate
         global_out = self.global_aggregator(summaries, segment_count_mask)

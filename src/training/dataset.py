@@ -176,13 +176,30 @@ class BenchmarkDataset(Dataset):
 
         # Encode intermediate targets if available
         intermediate = []
-        if "block_parities" in ex.intermediate_targets:
-            intermediate = ex.intermediate_targets["block_parities"]
-        elif "carry_chain" in ex.intermediate_targets:
-            intermediate = ex.intermediate_targets["carry_chain"]
-        elif "node_values" in ex.intermediate_targets:
-            vals = ex.intermediate_targets["node_values"]
-            intermediate = list(vals.values()) if isinstance(vals, dict) else vals
+        it = ex.intermediate_targets
+        if "block_parities" in it:
+            intermediate = list(it["block_parities"])
+        elif "carry_chain" in it:
+            intermediate = list(it["carry_chain"])
+        elif "node_values" in it:
+            vals = it["node_values"]
+            if isinstance(vals, dict):
+                subtrees = ex.oracle_structure.get("subtrees", [])
+                if subtrees:
+                    intermediate = [vals.get(sub["subtree_root"], -1) for sub in subtrees]
+                else:
+                    intermediate = list(vals.values())
+            else:
+                intermediate = list(vals)
+        elif "doc_certificate_status" in it:
+            status = it["doc_certificate_status"]
+            if isinstance(status, dict):
+                intermediate = [1 if v == "valid" else 0 for v in status.values()]
+            else:
+                intermediate = list(status)
+        elif "pair_results" in it:
+            pairs = it["pair_results"]
+            intermediate = [p["result"] if isinstance(p, dict) else p for p in pairs]
 
         # Pad intermediates
         max_inter = 32
@@ -245,6 +262,69 @@ class OracleHTNDataset(Dataset):
     def __len__(self) -> int:
         return len(self.examples)
 
+    def _extract_intermediate_targets(self, ex: Example) -> list[int]:
+        """Extract per-segment intermediate targets as a list of 0/1 ints."""
+        it = ex.intermediate_targets
+        if "block_parities" in it:
+            # tree_parity: list of 0/1 ints
+            return list(it["block_parities"])
+        elif "carry_chain" in it:
+            # segmented_addition: list of 0/1 ints
+            return list(it["carry_chain"])
+        elif "node_values" in it:
+            # tree_formula: dict of node_name -> 0/1
+            # First segment is root gate (intermediate target = root value),
+            # then one per subtree root
+            vals = it["node_values"]
+            subtrees = ex.oracle_structure.get("subtrees", [])
+            agg = ex.oracle_structure.get("aggregator_input", {})
+            targets = []
+            if agg.get("root_gate") and subtrees and isinstance(vals, dict):
+                targets.append(vals.get("Node0", -1))  # root segment target
+                targets.extend(vals.get(sub["subtree_root"], -1) for sub in subtrees)
+                return targets
+            elif subtrees and isinstance(vals, dict):
+                return [vals.get(sub["subtree_root"], -1) for sub in subtrees]
+            elif isinstance(vals, dict):
+                return list(vals.values())
+            return list(vals)
+        elif "doc_certificate_status" in it:
+            # sparse_certificate: dict of doc_id -> "valid"/"invalid"/"absent"
+            status = it["doc_certificate_status"]
+            if isinstance(status, dict):
+                return [1 if v == "valid" else 0 for v in status.values()]
+            return list(status)
+        elif "pair_results" in it:
+            # crossblock_match: list of {'pair': [...], 'result': 0/1}
+            pairs = it["pair_results"]
+            return [p["result"] if isinstance(p, dict) else p for p in pairs]
+        # global_hash and others: no per-segment binary targets
+        return []
+
+    @staticmethod
+    def _subtree_to_text(spec: dict) -> str:
+        """Convert a subtree spec dict to readable formula text.
+
+        Uses space-separated format matching the input_text style so
+        that all tokens are in the vocabulary.
+        """
+        lines = []
+
+        def _visit(node: dict):
+            nid = node.get("node_id", "?")
+            if node.get("type") == "leaf":
+                lines.append(f"{nid} = {node.get('value', 0)}")
+            else:
+                gate = node.get("gate", "?")
+                children = node.get("children", [])
+                child_ids = ", ".join(c.get("node_id", "?") for c in children)
+                lines.append(f"{nid} = {gate}({child_ids})")
+                for c in children:
+                    _visit(c)
+
+        _visit(spec)
+        return "\n".join(lines)
+
     def _extract_segments(self, ex: Example) -> list[str]:
         """Extract segment texts from oracle structure."""
         oracle = ex.oracle_structure
@@ -256,11 +336,21 @@ class OracleHTNDataset(Dataset):
                 segments.append(" ".join(str(t) for t in tokens))
         elif "chunks" in oracle:
             for chunk in oracle["chunks"]:
-                text = f"{chunk.get('a_chunk', '')} {chunk.get('b_chunk', '')}"
-                segments.append(text.strip())
+                # Space-separate digits so each character is a known token
+                a = " ".join(chunk.get("a_chunk", ""))
+                b = " ".join(chunk.get("b_chunk", ""))
+                segments.append(f"{a} {b}")
         elif "subtrees" in oracle:
+            # Include root gate as first segment so the aggregator knows
+            # which operation to apply to the subtree summary vectors.
+            agg = oracle.get("aggregator_input", {})
+            root_gate = agg.get("root_gate")
+            if root_gate:
+                subtree_roots = [s.get("subtree_root", "?") for s in oracle["subtrees"]]
+                root_line = f"Node0 = {root_gate}({', '.join(subtree_roots)})"
+                segments.append(root_line)
             for sub in oracle["subtrees"]:
-                segments.append(json.dumps(sub.get("subtree_spec", {})))
+                segments.append(self._subtree_to_text(sub.get("subtree_spec", {})))
         elif "doc_agents" in oracle:
             for agent in oracle["doc_agents"]:
                 segments.append(agent.get("document_text", ""))
@@ -268,7 +358,11 @@ class OracleHTNDataset(Dataset):
             for agent in oracle["pair_agents"]:
                 a = " ".join(str(b) for b in agent.get("block_a", []))
                 b = " ".join(str(b) for b in agent.get("block_b", []))
-                segments.append(f"{a} | {b}")
+                segments.append(f"{a} {b}")
+        elif "chunk_agents" in oracle:
+            for agent in oracle["chunk_agents"]:
+                tokens = agent.get("tokens", [])
+                segments.append(" ".join(str(t) for t in tokens))
         else:
             # Fallback: split by newlines
             segments = [s for s in ex.input_text.split("\n") if s.strip()]
@@ -300,12 +394,8 @@ class OracleHTNDataset(Dataset):
 
         target = self.target_map.get(ex.target, 0)
 
-        # Intermediate targets per segment
-        intermediate = []
-        if "block_parities" in ex.intermediate_targets:
-            intermediate = ex.intermediate_targets["block_parities"]
-        elif "carry_chain" in ex.intermediate_targets:
-            intermediate = ex.intermediate_targets["carry_chain"]
+        # Intermediate targets per segment (one binary label per segment)
+        intermediate = self._extract_intermediate_targets(ex)
         intermediate = intermediate[: self.max_segments]
         inter_pad = self.max_segments - len(intermediate)
         intermediate = intermediate + [-1] * inter_pad

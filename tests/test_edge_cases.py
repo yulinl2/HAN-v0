@@ -129,12 +129,12 @@ class TestSegmentedAdditionEdgeCases:
             assert gen.verify(ex)
 
     def test_large_total_bits(self):
-        """256-bit addition."""
+        """256-bit addition: carry-out target should be 0 or 1."""
         cfg = SegmentedAdditionConfig(total_bits=256, chunk_size=8)
         gen = SegmentedAdditionGenerator(cfg, seed=42)
         ex = gen.generate_one()
         assert gen.verify(ex)
-        assert len(ex.target) >= 256  # sum is at least as long as inputs
+        assert ex.target in ("0", "1"), f"Expected binary target, got: {ex.target}"
 
 
 # ═══════════════════════════════════════════════════════════════════════════

@@ -251,15 +251,23 @@ class SegmentedAdditionGenerator(BaseGenerator):
         b_str = "".join(str(b) for b in b_bits)
         sum_str = "".join(str(b) for b in sum_bits)
 
+        # Binary classification target: does the addition overflow?
+        # i.e., is the final carry-out 1? (sum has more bits than operands)
+        # This requires carry propagation through all chunks — the core test.
+        final_carry_out = 1 if len(sum_bits) > cfg.total_bits else 0
+        target_str = str(final_carry_out)
+
         # Build prompt
         lines = ["Add the following two binary numbers."]
+        lines.append("Does the addition produce a carry-out (overflow)?")
+        lines.append("Answer 1 if the sum exceeds the bit width, 0 otherwise.")
         if cfg.request_intermediate_outputs:
             lines.append("You may reason chunk by chunk from right to left.")
         lines.append("")
         lines.append(f"A: {a_str}")
         lines.append(f"B: {b_str}")
         lines.append("")
-        lines.append("Return the exact binary sum.")
+        lines.append("Return only the carry-out bit (0 or 1).")
 
         input_text = self._inject_noise("\n".join(lines))
 
@@ -281,7 +289,7 @@ class SegmentedAdditionGenerator(BaseGenerator):
             task_name=task_name,
             split="",
             input_text=input_text,
-            target=sum_str,
+            target=target_str,
             intermediate_targets={
                 "carry_chain": chunk_carries,
                 "chunk_sums": [c["sum_chunk"] for c in chunks],
@@ -320,9 +328,10 @@ class SegmentedAdditionGenerator(BaseGenerator):
         vi = example.verifier_info
         a = int("".join(str(b) for b in vi["a_bits"]), 2)
         b = int("".join(str(b) for b in vi["b_bits"]), 2)
-        # Compare integer values since target may have leading zeros from chunking
-        target_val = int(example.target, 2) if example.target else 0
-        return target_val == a + b
+        n_bits = len(vi["a_bits"])
+        # Binary target: does the sum exceed the bit width?
+        expected_carry = "1" if (a + b) >= (1 << n_bits) else "0"
+        return example.target == expected_carry
 
     def _difficulty_label(self, cfg: SegmentedAdditionConfig) -> str:
         if cfg.total_bits <= 16:

@@ -1,0 +1,85 @@
+======================================================================
+TWO-STAGE LEARNED-HTN EXPERIMENT
+======================================================================
+
+======================================================================
+STAGE 1: Pre-train LocalAgent on single-block parity
+======================================================================
+  Train blocks: 4000 (4 blocks x 1000 examples)
+  Test blocks:  800
+/usr/local/lib/python3.11/dist-packages/torch/nn/modules/transformer.py:531: UserWarning: The PyTorch API of nested tensors is in prototype stage and will change in the near future. We recommend specifying layout=torch.jagged when constructing a nested tensor, as this layout receives active development, has better operator coverage, and works with torch.compile. (Triggered internally at /pytorch/aten/src/ATen/NestedTensorImpl.cpp:178.)
+  output = torch._nested_tensor_from_mask(
+  Epoch  0 | train_acc=0.757 test_acc=1.000 best=1.000
+  Early stop: block accuracy reached 1.000
+
+  Stage 1 complete: best block accuracy = 1.000 (4.3s)
+
+======================================================================
+STAGE 2: Train segmenter + aggregator (LocalAgent frozen)
+======================================================================
+  Trainable params: 195,946
+  Frozen params:    78,882 (LocalAgent)
+  Epoch  0 | tau=1.00 | train=0.486 test=0.515 best=0.515 | active=8 segs=[1, 18, 0, 2, 33, 36, 0, 0]
+  Epoch  1 | tau=0.90 | train=0.541 test=0.515 best=0.515
+  Epoch  2 | tau=0.81 | train=0.477 test=0.515 best=0.515
+  Epoch  3 | tau=0.73 | train=0.497 test=0.485 best=0.515
+  Epoch  4 | tau=0.66 | train=0.477 test=0.485 best=0.515
+  Epoch  5 | tau=0.59 | train=0.486 test=0.515 best=0.515 | active=8 segs=[0, 18, 8, 2, 20, 2, 38, 2]
+  Epoch  6 | tau=0.53 | train=0.503 test=0.485 best=0.515
+  Epoch  7 | tau=0.48 | train=0.489 test=0.515 best=0.515
+  Epoch  8 | tau=0.43 | train=0.485 test=0.515 best=0.515
+  Epoch  9 | tau=0.39 | train=0.498 test=0.515 best=0.515
+  Epoch 10 | tau=0.35 | train=0.500 test=0.485 best=0.515 | active=8 segs=[8, 15, 6, 0, 22, 11, 27, 1]
+  Epoch 11 | tau=0.31 | train=0.492 test=0.485 best=0.515
+  Epoch 12 | tau=0.28 | train=0.520 test=0.485 best=0.515
+  Epoch 13 | tau=0.25 | train=0.465 test=0.485 best=0.515
+  Epoch 14 | tau=0.23 | train=0.487 test=0.515 best=0.515
+  Epoch 15 | tau=0.21 | train=0.493 test=0.485 best=0.515 | active=8 segs=[10, 15, 7, 0, 22, 18, 18, 0]
+  Epoch 16 | tau=0.19 | train=0.499 test=0.515 best=0.515
+  Epoch 17 | tau=0.17 | train=0.504 test=0.485 best=0.515
+  Epoch 18 | tau=0.15 | train=0.490 test=0.485 best=0.515
+  Epoch 19 | tau=0.14 | train=0.505 test=0.485 best=0.515
+  Epoch 20 | tau=0.12 | train=0.501 test=0.485 best=0.515 | active=8 segs=[7, 15, 20, 4, 8, 18, 18, 0]
+  Epoch 21 | tau=0.11 | train=0.505 test=0.485 best=0.515
+  Epoch 22 | tau=0.10 | train=0.498 test=0.485 best=0.515
+  Epoch 23 | tau=0.10 | train=0.502 test=0.485 best=0.515
+  Epoch 24 | tau=0.10 | train=0.515 test=0.485 best=0.515
+  Epoch 25 | tau=0.10 | train=0.527 test=0.485 best=0.515 | active=8 segs=[11, 14, 19, 3, 9, 9, 20, 5]
+  Epoch 26 | tau=0.10 | train=0.494 test=0.515 best=0.515
+  Epoch 27 | tau=0.10 | train=0.505 test=0.485 best=0.515
+  Epoch 28 | tau=0.10 | train=0.508 test=0.485 best=0.515
+  Epoch 29 | tau=0.10 | train=0.513 test=0.515 best=0.515
+  Epoch 30 | tau=0.10 | train=0.499 test=0.485 best=0.515 | active=8 segs=[9, 15, 1, 4, 26, 2, 25, 8]
+  Epoch 31 | tau=0.10 | train=0.496 test=0.485 best=0.515
+  Epoch 32 | tau=0.10 | train=0.506 test=0.485 best=0.515
+  Epoch 33 | tau=0.10 | train=0.465 test=0.485 best=0.515
+  Epoch 34 | tau=0.10 | train=0.504 test=0.485 best=0.515
+  Epoch 35 | tau=0.10 | train=0.506 test=0.485 best=0.515 | active=8 segs=[12, 24, 19, 2, 1, 18, 14, 0]
+  Epoch 36 | tau=0.10 | train=0.496 test=0.515 best=0.515
+  Epoch 37 | tau=0.10 | train=0.500 test=0.485 best=0.515
+  Epoch 38 | tau=0.10 | train=0.518 test=0.485 best=0.515
+  Epoch 39 | tau=0.10 | train=0.457 test=0.485 best=0.515
+  Epoch 40 | tau=0.10 | train=0.504 test=0.485 best=0.515 | active=8 segs=[4, 22, 1, 2, 20, 41, 0, 0]
+  Epoch 41 | tau=0.10 | train=0.493 test=0.485 best=0.515
+  Epoch 42 | tau=0.10 | train=0.485 test=0.515 best=0.515
+  Epoch 43 | tau=0.10 | train=0.515 test=0.515 best=0.515
+  Epoch 44 | tau=0.10 | train=0.495 test=0.485 best=0.515
+  Epoch 45 | tau=0.10 | train=0.505 test=0.485 best=0.515 | active=8 segs=[3, 18, 11, 2, 14, 1, 40, 1]
+  Epoch 46 | tau=0.10 | train=0.492 test=0.515 best=0.515
+  Epoch 47 | tau=0.10 | train=0.482 test=0.485 best=0.515
+  Epoch 48 | tau=0.10 | train=0.517 test=0.515 best=0.515
+  Epoch 49 | tau=0.10 | train=0.514 test=0.485 best=0.515
+
+======================================================================
+RESULTS SUMMARY
+======================================================================
+  Stage 1 (block pre-training): 1.000 accuracy (4.3s)
+  Stage 2 (routing + aggregation): 0.515 accuracy (931.0s)
+
+  Comparison on tree_parity:
+    Oracle-HTN:           1.000  (oracle boundaries)
+    Two-Stage Learned:    0.515  (pre-trained agent + learned routing)
+    End-to-End Learned:   0.520  (everything trained together)
+    Flat Transformer:     0.515  (no hierarchy)
+
+  >>> Routing remains the bottleneck even with competent agents
