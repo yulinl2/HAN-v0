@@ -24,9 +24,14 @@ exist) and **negative controls** (where local summaries are insufficient).
 | Learned-HTN | 0.515 | Chance — routing never converges |
 | Two-Stage Learned | 0.515 | Chance — even pre-trained agent fails |
 
-Oracle-HTN achieves perfect accuracy on positive tasks while matching flat
-models on negative controls — exactly the separation the thesis predicts.
-Full results across all 6 tasks in [`reports/BENCHMARK_REPORT.md`](reports/BENCHMARK_REPORT.md).
+In the [2026-04-08 benchmark](reports/BENCHMARK_REPORT.md#63-separation-summary),
+Oracle-HTN reached 1.000 on tree parity and sparse certificate retrieval.
+Its mean best accuracy across the four positive tasks was 0.883 (“Positive Avg”).
+
+**How much work buys the same accuracy?** In the retained tree formula
+histories, both flat models ended at 67%. One reached 67% earlier, while
+the other was ahead at 200 seconds. [Replay the comparison, 2026-12-22](docs/accuracy_and_work.md)
+and see why the archived “test_acc” also influenced when training stopped.
 
 ### 2. Routing Is the Fundamental Bottleneck
 

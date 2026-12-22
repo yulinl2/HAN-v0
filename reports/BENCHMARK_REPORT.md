@@ -668,6 +668,13 @@ input statistics.
 
 ### 7.5 The Pareto Picture
 
+> **2026-12-22 qualification to the original analysis below.** The
+> [archived history replay](../docs/accuracy_and_work.md) shows how the
+> ordering can change with the resource and accuracy target. On tree
+> formula, Flat used 124,610 parameters and Oracle-HTN used 158,692. The
+> “training_time_s” measure also leaves out the cost of providing boundaries.
+> A claim of dominance across all resources exceeds these measurements.
+
 Taken together, these four dimensions paint a consistent Pareto picture.
 Oracle-HTN sits in the upper-left quadrant of every accuracy-vs-cost plot:
 highest accuracy, lowest active-state burden, comparable parameters, faster

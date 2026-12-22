@@ -76,7 +76,13 @@ The task was decomposed exactly as HAN prescribes:
 | Flat Agent #2 | Flat + pre-summarized inputs | 1,742s | 42 | **Timed out** |
 | HAN Pipeline | 14 local agents + assembler | ~180s | ~150 | **Success** (1,004 lines) |
 
-**Speedup:** ~13x faster than the flat approaches (which didn't even finish).
+**Elapsed time.** The two timeout durations were about 13.3 and 9.7 times
+the duration of the successful run. Both flat completion times are unknown.
+
+> [2026-12-22 follow-up on accuracy and work](accuracy_and_work.md).
+> The “Timed out” rows retain the effort already spent. Only one pipeline
+> delivered a report. Comparing total work would also require parallel
+> resource use and independent verification of the report.
 
 ---
 

@@ -129,8 +129,10 @@ without. Logistic regression fails at all feature levels (XOR ∉ linear).
 - `docs/two_stage_training_thesis.md` — Two-stage training insight + results
 - `docs/parity_learning_complexity.md` — Theoretical complexity of parity
   learning: SQ bounds, leap complexity, CoT, DT/RF, Fourier analysis
-- `docs/meta_han_demo_story.md` — Report writing itself demonstrated HAN
-  thesis (flat agents timed out, hierarchical pipeline succeeded)
+- [Accuracy and work, 2026-12-22](docs/accuracy_and_work.md) — budget comparisons,
+  retained history vs. top-level seed fields, and what counts as learned structure
+- [Report writing, 2026-04-09](docs/meta_han_demo_story.md) — two “Timed out”
+  attempts and one hierarchical completion
 - `reports/BENCHMARK_REPORT.md` — Full scientific report with plots
 
 ## Code Conventions
