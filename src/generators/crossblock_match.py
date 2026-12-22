@@ -2,25 +2,13 @@
 
 Motivation
 ----------
-This is a *negative control* task designed to test the complementary
-hypothesis: hierarchical models should *not* help when the task lacks
-compositional structure.
+This control asks whether the evidence delivered to a model determines
+the answer. A hidden, independently sampled pairing can yield different
+targets for the very same prompt. A reader with access to the entire
+prompt can still be missing information.
 
-The key property of this task is that the target depends on a hidden
-*random perfect matching* between blocks.  No individual block can
-compute a useful local summary because its contribution to the global
-answer depends on *which other block* it is paired with — and the
-pairing is not known to the model (unless ``reveal_matching=True``).
-
-This creates a fundamental information-theoretic bottleneck for
-hierarchical models: any fixed-size per-block summary must discard
-information about the block's content, but the interaction function
-requires joint access to both paired blocks.  In contrast, a flat model
-with full attention can in principle learn the matching by attending
-across all blocks.
-
-Compositional Structure (Intentionally Absent)
------------------------------------------------
+Pairwise computation
+--------------------
 Given blocks b_1, ..., b_K and a hidden matching M = {(i_1, j_1), ...}:
 
     For each pair (i, j) in M:
@@ -32,8 +20,7 @@ The interaction function is deliberately *non-linear* and
 *matching-dependent*:
 
 * ``popcount_mod3`` — ``int((popcount(b_i) + popcount(b_j)) % 3 == 0)``.
-  This depends on the *joint* popcount of the paired blocks, which
-  cannot be decomposed into independent per-block functions.
+  Once the pairing is available, one residue modulo 3 per block suffices.
 * ``equality_match`` — ``int(b_i == b_j)``.  Requires exact comparison.
 * ``pair_hash`` — A non-linear rolling hash over aligned bit pairs:
   ``h = (h * 5 + a[k] * 3 + b[k] * 7 + k) % 11; result = int(h < 5)``.
@@ -45,14 +32,19 @@ is mathematically equivalent to ``XOR(all_bits)`` — completely
 independent of the matching.  This was caught during scientific
 validation testing and replaced with the popcount-mod-3 rule above.
 
-Expected Behaviour
-------------------
-* Oracle-HTN with revealed matching should succeed (it can route paired
-  blocks to the same agent).
-* Oracle-HTN with hidden matching should fail (per-block summaries
-  cannot capture the joint interaction).
-* Flat models may or may not succeed depending on sequence length, but
-  the hierarchical bottleneck should provide *no advantage*.
+What each reader receives
+-------------------------
+With four one-bit blocks 0, 0, 1, 1 and the default rule, pairing the
+two zeros together yields target 1. Either mixed pairing yields target 0.
+Under a uniform draw over the three matchings, a prompt-only reader
+has minimum conditional error 1/3 on these fixed blocks. This calculation
+assumes no seed, metadata or other side information.
+
+The reveal flag controls the text only. OracleHTNDataset in
+src/training/dataset.py takes already paired blocks from pair_agents
+in either condition. Compare accuracy at a fixed budget or minimum
+budget at a target error within each information condition. A gap across
+conditions can reflect access to the pairing itself.
 
 Extrapolation Axes
 ------------------
@@ -86,10 +78,8 @@ class CrossBlockMatchConfig:
         "equality_match" (exact bit equality), "pair_hash" (non-linear
         rolling hash).
     reveal_matching : bool
-        If True, the prompt reveals which blocks are paired.  This
-        converts the task from a negative control (impossible to
-        decompose) to a positive case (each pair can be processed by
-        one agent).
+        If True, the prompt reveals which blocks are paired. The oracle
+        structure always contains this information.
     distractor_ratio : float
         Reserved for future use.
     seed : int
@@ -107,10 +97,7 @@ class CrossBlockMatchGenerator(BaseGenerator):
     """Generator for the Cross-Block Random Matching negative control.
 
     Produces examples where blocks are randomly paired via a hidden
-    perfect matching, and the target depends on a non-linear interaction
-    between paired blocks.  No per-block summary can capture the
-    interaction without knowing the pairing, making this task
-    fundamentally incompatible with hierarchical decomposition.
+    perfect matching. The target combines pairwise interactions by XOR.
     """
     task_family = "crossblock_match"
 
@@ -133,9 +120,7 @@ class CrossBlockMatchGenerator(BaseGenerator):
 
     def _interaction(self, block_a: list[int], block_b: list[int], rule: str) -> int:
         if rule == "popcount_mod3":
-            # Compare popcount parity of the two blocks — this is NOT
-            # decomposable into a global linear function because it
-            # depends on which specific blocks are paired.
+            # Each block can be reduced to its count modulo three.
             count_a = sum(block_a)
             count_b = sum(block_b)
             return int((count_a + count_b) % 3 == 0)

@@ -14,8 +14,7 @@ These tests verify properties that are critical for the scientific claims:
 import random
 import statistics
 from collections import Counter
-
-import pytest
+from unittest.mock import patch
 
 from src.generators.tree_parity import TreeParityGenerator, TreeParityConfig
 from src.generators.segmented_addition import SegmentedAdditionGenerator, SegmentedAdditionConfig
@@ -195,59 +194,44 @@ class TestNegativeControls:
     """Verify that negative control tasks resist local decomposition."""
 
     def test_crossblock_target_depends_on_matching(self):
-        """Changing the matching should change the target (usually)."""
+        """Changing only the matching can change the target."""
         gen = CrossBlockMatchGenerator(CrossBlockMatchConfig(num_blocks=8, seed=42), seed=42)
-        ex = gen.generate_one()
-        blocks = ex.verifier_info["blocks"]
-        original_matching = ex.verifier_info["matching"]
-        original_target = ex.target
-
-        # Create a different matching
-        rng = random.Random(999)
-        indices = list(range(len(blocks)))
-        rng.shuffle(indices)
-        alt_matching = [(indices[i], indices[i + 1]) for i in range(0, len(indices), 2)]
-
-        # Recompute with alternative matching
-        alt_results = []
-        for i, j in alt_matching:
-            min_len = min(len(blocks[i]), len(blocks[j]))
-            result = sum(blocks[i][k] ^ blocks[j][k] for k in range(min_len)) % 2
-            alt_results.append(result)
-        alt_target = 0
-        for r in alt_results:
-            alt_target ^= r
-
-        # The target should frequently differ with different matchings
-        # (not always - it's possible they agree by chance)
-        # Run multiple seeds and check that at least some differ
+        # Keep the interaction rule fixed. XOR of bitwise differences across
+        # all pairs would be invariant to pairing and test a different task.
         differ_count = 0
         for seed in range(50):
             gen.reset_seed(seed)
             ex = gen.generate_one()
             blocks = ex.verifier_info["blocks"]
-            matching = ex.verifier_info["matching"]
-            orig = ex.target
-
             indices = list(range(len(blocks)))
-            rng = random.Random(seed + 10000)
-            rng.shuffle(indices)
-            alt_match = [(indices[i], indices[i + 1]) for i in range(0, len(indices), 2)]
-            alt_res = []
-            for a, b in alt_match:
-                ml = min(len(blocks[a]), len(blocks[b]))
-                r = sum(blocks[a][k] ^ blocks[b][k] for k in range(ml)) % 2
-                alt_res.append(r)
-            alt = str(0)
-            v = 0
-            for r in alt_res:
-                v ^= r
-            if str(v) != orig:
-                differ_count += 1
+            random.Random(seed + 10000).shuffle(indices)
+            alternative = list(zip(indices[::2], indices[1::2]))
+            gen.reset_seed(seed)
+            with patch.object(gen, "_generate_matching", return_value=alternative):
+                other = gen.generate_one()
+            assert ex.input_text == other.input_text
+            differ_count += other.target != ex.target
 
-        assert differ_count > 10, \
-            f"Target rarely changes with different matching ({differ_count}/50), " \
-            "suggesting it doesn't truly depend on pairing structure"
+        assert differ_count > 10
+
+    def test_crossblock_same_hidden_prompt_can_have_opposite_targets(self):
+        """Enumerate all three pairings with the same four one-bit blocks."""
+        blocks = [{"block_id": i, "bits": [i // 2]} for i in range(4)]
+        pairings = [[(0, 1), (2, 3)], [(0, 2), (1, 3)], [(0, 3), (1, 2)]]
+        for reveal in (False, True):
+            gen = CrossBlockMatchGenerator(CrossBlockMatchConfig(
+                num_blocks=4, block_size=1, reveal_matching=reveal))
+            cases = []
+            for matching in pairings:
+                with patch.object(gen, "_generate_block", side_effect=blocks), \
+                     patch.object(gen, "_generate_matching", return_value=matching):
+                    case = gen.generate_one()
+                assert [p["pair"] for p in case.oracle_structure["pair_agents"]] == [
+                    list(pair) for pair in matching
+                ]
+                cases.append(case)
+            assert [case.target for case in cases] == ["1", "0", "0"]
+            assert len({case.input_text for case in cases}) == (3 if reveal else 1)
 
     def test_global_hash_local_summary_insufficient(self):
         """Changing a single early token should change the final hash (usually)."""
