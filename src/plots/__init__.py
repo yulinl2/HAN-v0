@@ -32,12 +32,13 @@ Modules
 
 ``plot_budget_frontier``
     Accuracy vs. parameter count with Pareto frontier overlays.  The
-    central budget-performance diagnostic: hierarchical models should
-    Pareto-dominate flat models on positive-case tasks (achieving equal
-    or higher accuracy at lower parameter budgets) but show no such
-    advantage on negative-control tasks.  Includes a two-panel variant
-    that separates positive and negative task types side by side.
+    descriptive budget-performance diagnostic for the hypothesis that
+    hierarchy has an advantage on positive cases but not negative controls.
+    Includes a two-panel view by task type. Parameter count is not a
+    compute budget; cross-task envelopes do not establish matched-task gains.
 
-All plotting functions accept a ``results`` dict (model name -> split
+Most plotting functions accept a ``results`` dict (model name -> split
 name -> metrics dict) and produce PNG files with consistent styling.
+``plot_budget_frontier`` instead consumes the per-task
+``experiment_results.json`` schema (task name -> metadata / models).
 """

@@ -105,13 +105,15 @@ def train_epoch(
     optimizer: torch.optim.Optimizer,
     device: torch.device,
     model_type: str,
+    epoch: int = 0,
+    n_epochs: int = 40,
 ) -> dict[str, float]:
     """Run one training epoch and return loss and accuracy.
 
     Handles batch routing for both flat models (input_ids + mask) and
     Oracle-HTN (segment_ids + segment_masks + segment_count_mask).
-    Adds auxiliary intermediate loss (weight 0.5) for flat_intermediate
-    and htn_oracle when intermediate targets are available.
+    Adds auxiliary intermediate loss (weight 0.5) for flat_intermediate,
+    htn_oracle, and htn_learned when intermediate targets are available.
     Applies gradient clipping (max norm 1.0).
     """
     model.train()
@@ -119,7 +121,7 @@ def train_epoch(
     total_correct = 0
     total_samples = 0
 
-    for batch in tqdm(dataloader, desc="Training", leave=False):
+    for batch in tqdm(dataloader, desc="Training", leave=False, disable=os.environ.get("TQDM_DISABLE")):
         optimizer.zero_grad()
 
         if model_type in ("htn_oracle",):
@@ -148,7 +150,12 @@ def train_epoch(
             attention_mask = batch["attention_mask"].to(device)
             targets = batch["target"].to(device)
 
-            out = model(input_ids, attention_mask)
+            # Temperature annealing for htn_learned: 1.0 -> 0.1
+            if model_type == "htn_learned":
+                tau = max(0.1, 1.0 * (0.9 ** epoch))
+                out = model(input_ids, attention_mask, tau=tau)
+            else:
+                out = model(input_ids, attention_mask)
             logits = out["logits"]
             loss = nn.functional.cross_entropy(logits, targets)
 
@@ -163,6 +170,47 @@ def train_epoch(
                 if valid.any():
                     aux_loss = nn.functional.cross_entropy(flat_logits[valid], flat_targets[valid])
                     loss = loss + 0.5 * aux_loss
+
+            # Auxiliary loss + load balance for htn_learned
+            if model_type == "htn_learned":
+                # Hungarian-matched local prediction loss: find the best
+                # permutation between model segments and block targets,
+                # so the model can discover any block→segment mapping.
+                if "local_logits" in out and "intermediate_targets" in batch:
+                    from scipy.optimize import linear_sum_assignment
+                    int_targets = batch["intermediate_targets"].to(device)
+                    local_logits = out["local_logits"]  # (bs, n_segs, n_classes)
+                    bs, n_segs, nc = local_logits.shape
+                    n_tgt = int_targets.shape[1]
+
+                    matched_loss = torch.tensor(0.0, device=device)
+                    n_matched = 0
+                    for b in range(bs):
+                        valid_tgts = []
+                        for j in range(min(n_tgt, n_segs)):
+                            if int_targets[b, j].item() >= 0:
+                                valid_tgts.append(j)
+                        if not valid_tgts:
+                            continue
+                        # Cost matrix: CE of each (segment, target) pair
+                        cost = torch.zeros(n_segs, len(valid_tgts))
+                        for si in range(n_segs):
+                            for ti_idx, ti in enumerate(valid_tgts):
+                                tgt_val = int_targets[b, ti]
+                                cost[si, ti_idx] = nn.functional.cross_entropy(
+                                    local_logits[b, si].unsqueeze(0), tgt_val.unsqueeze(0)
+                                )
+                        # Hungarian matching
+                        row_ind, col_ind = linear_sum_assignment(cost.detach().cpu().numpy())
+                        for r, c in zip(row_ind, col_ind):
+                            matched_loss = matched_loss + cost[r, c]
+                            n_matched += 1
+                    if n_matched > 0:
+                        loss = loss + 0.5 * (matched_loss / n_matched)
+
+                # Load-balancing loss: prevent segment mode collapse
+                if "load_balance_loss" in out:
+                    loss = loss + 0.1 * out["load_balance_loss"]
 
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -196,7 +244,7 @@ def evaluate(
     total_correct = 0
     total_samples = 0
 
-    for batch in tqdm(dataloader, desc="Evaluating", leave=False):
+    for batch in tqdm(dataloader, desc="Evaluating", leave=False, disable=os.environ.get("TQDM_DISABLE")):
         if model_type in ("htn_oracle",):
             segment_ids = batch["segment_ids"].to(device)
             segment_masks = batch["segment_masks"].to(device)
@@ -326,7 +374,8 @@ def train(
     history = []
 
     for epoch in range(num_epochs):
-        train_metrics = train_epoch(model, train_loader, optimizer, device, model_type)
+        train_metrics = train_epoch(model, train_loader, optimizer, device, model_type,
+                                    epoch=epoch, n_epochs=num_epochs)
         test_metrics = evaluate(model, test_loader, device, model_type)
         scheduler.step()
 

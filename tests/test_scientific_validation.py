@@ -14,8 +14,7 @@ These tests verify properties that are critical for the scientific claims:
 import random
 import statistics
 from collections import Counter
-
-import pytest
+from unittest.mock import patch
 
 from src.generators.tree_parity import TreeParityGenerator, TreeParityConfig
 from src.generators.segmented_addition import SegmentedAdditionGenerator, SegmentedAdditionConfig
@@ -87,11 +86,14 @@ class TestLabelDistributions:
         ratio = counts["1"] / N_LARGE
         assert 0.3 < ratio < 0.7, f"Tree parity heavily biased: {counts}"
 
-    def test_segmented_addition_diverse(self):
+    def test_segmented_addition_balanced(self):
+        """Carry-out flag should be reasonably balanced."""
         gen = SegmentedAdditionGenerator(SegmentedAdditionConfig(total_bits=8), seed=42)
         ds = gen.generate_dataset("test", N_LARGE, base_seed=0)
-        unique_targets = len(set(ex.target for ex in ds))
-        assert unique_targets > 30, f"Too few unique sum targets: {unique_targets}"
+        counts = Counter(ex.target for ex in ds)
+        assert set(counts.keys()) == {"0", "1"}, f"Expected binary targets: {counts}"
+        ratio = counts["1"] / N_LARGE
+        assert 0.2 < ratio < 0.8, f"Carry-out heavily biased: {counts}"
 
     def test_tree_formula_balanced(self):
         gen = TreeFormulaGenerator(seed=42)
@@ -141,22 +143,20 @@ class TestCompositionalStructure:
                 f"Local summaries insufficient: parities={parities}, target={ex.target}"
 
     def test_segmented_addition_carries_sufficient(self):
-        """Chunk sums + carries should reconstruct the full sum."""
+        """Chunk carries determine the final carry-out (the target)."""
         cfg = SegmentedAdditionConfig(total_bits=16, chunk_size=4, seed=42)
         gen = SegmentedAdditionGenerator(cfg, seed=42)
         ds = gen.generate_dataset("test", 100, base_seed=0)
         for ex in ds:
             chunks = ex.raw_structured_input["chunks"]
-            # Chunks are stored MSB-first (highest chunk_id first)
-            # Concatenate in stored order (MSB to LSB)
-            reconstructed = "".join(c["sum_chunk"] for c in chunks)
-            # Add leading carry from the highest chunk
-            if chunks and chunks[0]["carry_out"]:
-                reconstructed = "1" + reconstructed
-            recon_val = int(reconstructed, 2) if reconstructed else 0
-            target_val = int(ex.target, 2) if ex.target else 0
-            assert recon_val == target_val, \
-                f"Chunk reconstruction failed: {recon_val} != {target_val}"
+            # The MSB chunk's carry_out is the final overflow bit
+            # which should match the binary target
+            if chunks:
+                final_carry = str(chunks[0]["carry_out"])
+            else:
+                final_carry = "0"
+            assert final_carry == ex.target, \
+                f"Carry-out mismatch: {final_carry} != {ex.target}"
 
     def test_tree_formula_subtree_values_consistent(self):
         """Node values should be consistent with gate evaluation."""
@@ -194,59 +194,44 @@ class TestNegativeControls:
     """Verify that negative control tasks resist local decomposition."""
 
     def test_crossblock_target_depends_on_matching(self):
-        """Changing the matching should change the target (usually)."""
+        """Changing only the matching can change the target."""
         gen = CrossBlockMatchGenerator(CrossBlockMatchConfig(num_blocks=8, seed=42), seed=42)
-        ex = gen.generate_one()
-        blocks = ex.verifier_info["blocks"]
-        original_matching = ex.verifier_info["matching"]
-        original_target = ex.target
-
-        # Create a different matching
-        rng = random.Random(999)
-        indices = list(range(len(blocks)))
-        rng.shuffle(indices)
-        alt_matching = [(indices[i], indices[i + 1]) for i in range(0, len(indices), 2)]
-
-        # Recompute with alternative matching
-        alt_results = []
-        for i, j in alt_matching:
-            min_len = min(len(blocks[i]), len(blocks[j]))
-            result = sum(blocks[i][k] ^ blocks[j][k] for k in range(min_len)) % 2
-            alt_results.append(result)
-        alt_target = 0
-        for r in alt_results:
-            alt_target ^= r
-
-        # The target should frequently differ with different matchings
-        # (not always - it's possible they agree by chance)
-        # Run multiple seeds and check that at least some differ
+        # Keep the interaction rule fixed. XOR of bitwise differences across
+        # all pairs would be invariant to pairing and test a different task.
         differ_count = 0
         for seed in range(50):
             gen.reset_seed(seed)
             ex = gen.generate_one()
             blocks = ex.verifier_info["blocks"]
-            matching = ex.verifier_info["matching"]
-            orig = ex.target
-
             indices = list(range(len(blocks)))
-            rng = random.Random(seed + 10000)
-            rng.shuffle(indices)
-            alt_match = [(indices[i], indices[i + 1]) for i in range(0, len(indices), 2)]
-            alt_res = []
-            for a, b in alt_match:
-                ml = min(len(blocks[a]), len(blocks[b]))
-                r = sum(blocks[a][k] ^ blocks[b][k] for k in range(ml)) % 2
-                alt_res.append(r)
-            alt = str(0)
-            v = 0
-            for r in alt_res:
-                v ^= r
-            if str(v) != orig:
-                differ_count += 1
+            random.Random(seed + 10000).shuffle(indices)
+            alternative = list(zip(indices[::2], indices[1::2]))
+            gen.reset_seed(seed)
+            with patch.object(gen, "_generate_matching", return_value=alternative):
+                other = gen.generate_one()
+            assert ex.input_text == other.input_text
+            differ_count += other.target != ex.target
 
-        assert differ_count > 10, \
-            f"Target rarely changes with different matching ({differ_count}/50), " \
-            "suggesting it doesn't truly depend on pairing structure"
+        assert differ_count > 10
+
+    def test_crossblock_same_hidden_prompt_can_have_opposite_targets(self):
+        """Enumerate all three pairings with the same four one-bit blocks."""
+        blocks = [{"block_id": i, "bits": [i // 2]} for i in range(4)]
+        pairings = [[(0, 1), (2, 3)], [(0, 2), (1, 3)], [(0, 3), (1, 2)]]
+        for reveal in (False, True):
+            gen = CrossBlockMatchGenerator(CrossBlockMatchConfig(
+                num_blocks=4, block_size=1, reveal_matching=reveal))
+            cases = []
+            for matching in pairings:
+                with patch.object(gen, "_generate_block", side_effect=blocks), \
+                     patch.object(gen, "_generate_matching", return_value=matching):
+                    case = gen.generate_one()
+                assert [p["pair"] for p in case.oracle_structure["pair_agents"]] == [
+                    list(pair) for pair in matching
+                ]
+                cases.append(case)
+            assert [case.target for case in cases] == ["1", "0", "0"]
+            assert len({case.input_text for case in cases}) == (3 if reveal else 1)
 
     def test_global_hash_local_summary_insufficient(self):
         """Changing a single early token should change the final hash (usually)."""

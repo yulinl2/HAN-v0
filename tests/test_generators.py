@@ -251,7 +251,7 @@ class TestSegmentedAddition:
                 ex = gen.generate_one()
                 assert gen.verify(ex), f"Failed: total={total}, chunk={chunk}"
 
-    # --- Mathematical invariant: target == a + b ---
+    # --- Mathematical invariant: target == carry-out of a + b ---
     def test_addition_correct(self):
         gen = self._gen(total_bits=16, chunk_size=4)
         for seed in range(30):
@@ -260,8 +260,12 @@ class TestSegmentedAddition:
             vi = ex.verifier_info
             a = int("".join(str(b) for b in vi["a_bits"]), 2)
             b = int("".join(str(b) for b in vi["b_bits"]), 2)
-            target_val = int(ex.target, 2)
-            assert target_val == a + b, f"seed={seed}: {a}+{b}={a+b} != {target_val}"
+            n_bits = len(vi["a_bits"])
+            expected_carry = "1" if (a + b) >= (1 << n_bits) else "0"
+            assert ex.target == expected_carry, (
+                f"seed={seed}: a={a} b={b} sum={a+b} n_bits={n_bits} "
+                f"overflow={1 << n_bits} target={ex.target} expected={expected_carry}"
+            )
 
     # --- Carry density modes ---
     def test_high_carry_density(self):
@@ -726,11 +730,14 @@ class TestLabelBalance:
         # Should not be massively imbalanced
         assert counts["0"] > 20 and counts["1"] > 20, f"Imbalanced: {counts}"
 
-    def test_segmented_addition_target_variety(self):
+    def test_segmented_addition_target_balance(self):
+        """Carry-out flag should have both 0 and 1 targets."""
         gen = SegmentedAdditionGenerator(SegmentedAdditionConfig(total_bits=8), seed=42)
-        ds = gen.generate_dataset("test", 50, base_seed=0)
+        ds = gen.generate_dataset("test", 100, base_seed=0)
         targets = {ex.target for ex in ds}
-        assert len(targets) > 5, f"Too few distinct targets: {len(targets)}"
+        assert targets == {"0", "1"}, f"Expected binary targets, got: {targets}"
+        counts = {t: sum(1 for ex in ds if ex.target == t) for t in targets}
+        assert counts["0"] > 10 and counts["1"] > 10, f"Imbalanced: {counts}"
 
     def test_crossblock_label_balance(self):
         gen = CrossBlockMatchGenerator(seed=42)

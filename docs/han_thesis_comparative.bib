@@ -1,0 +1,702 @@
+%% ============================================================
+%% Annotated Bibliography: HAN Thesis Research Program
+%% Covers: parity learning, SQ theory, circuit complexity,
+%%   transformer expressivity, MDL/Kolmogorov, compositional
+%%   function classes, inductive biases, routing/MoE,
+%%   online learning & minimax
+%% Format: BibTeX with @annote fields (compatible with JabRef,
+%%   Zotero BibTeX import, Overleaf, and most reference managers)
+%% ============================================================
+
+
+%% ============================================================
+%% THEME 1: Parity Learning & Statistical Query Theory
+%% ============================================================
+
+@article{kearns1998efficient,
+  author    = {Kearns, Michael},
+  title     = {Efficient Noise-Tolerant Learning from Statistical Queries},
+  journal   = {Journal of the ACM},
+  volume    = {45},
+  number    = {6},
+  pages     = {983--1006},
+  year      = {1998},
+  publisher = {ACM},
+  annote    = {Foundational paper defining the Statistical Query (SQ) model.
+    Proves that any SQ algorithm requires either exponentially many queries
+    or exponentially small tolerance to learn parity. Key result: SQ
+    dimension of n-bit parities is 2^n - 1. Directly implies that SGD
+    on any architecture is exponentially sample-inefficient for parity,
+    since each gradient step is an SQ. The single most important
+    theoretical grounding for why flat transformers fail on tree_parity.}
+}
+
+@inproceedings{barak2022hidden,
+  author    = {Barak, Boaz and Edelman, Benjamin L. and Goel, Surbhi and
+               Kakade, Sham and Malach, Eran and Zhang, Cyril},
+  title     = {Hidden Progress in Deep Learning: {SGD} Learns Parities
+               Near the Computational Limit},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {35},
+  year      = {2022},
+  eprint    = {2207.08799},
+  archivePrefix = {arXiv},
+  annote    = {Proves tight bounds: SGD on neural networks learns k-sparse
+    parity on n bits in n^{O(k)} samples and iterations, nearly matching
+    the CSQ lower bound of n^{Omega(k)}. Characterizes the learning
+    dynamics as a sharp phase transition preceded by a flat "hidden
+    progress" period. For tree_parity (k=12, n~90), the predicted budget
+    is ~10^23 steps, explaining the empirical failure at 40k steps.
+    Essential for the complexity landscape table.}
+}
+
+@inproceedings{abbe2023sgd,
+  author    = {Abbe, Emmanuel and Boix-Adsera, Enric and Misiakiewicz, Theodor},
+  title     = {{SGD} Learning on Neural Networks: Leap Complexity and
+               Saddle-to-Saddle Dynamics},
+  booktitle = {Conference on Learning Theory (COLT)},
+  year      = {2023},
+  eprint    = {2302.11055},
+  archivePrefix = {arXiv},
+  annote    = {Introduces "leap complexity" as a precise measure of SGD
+    difficulty for sparse functions. Proves time complexity =
+    Theta(n^{max(Leap(f),2)}) for two-layer networks. For k-XOR,
+    Leap = k, giving Theta(n^k). Characterizes the learning trajectory
+    as saddle-to-saddle: the network escapes k saddle points
+    sequentially, each discovering one relevant coordinate. Directly
+    explains why Learned-HTN sees no learning signal within budget.}
+}
+
+@inproceedings{abbe2022merged,
+  author    = {Abbe, Emmanuel and Boix-Adsera, Enric and Misiakiewicz, Theodor},
+  title     = {The Merged-Staircase Property: A Necessary and Nearly
+               Sufficient Condition for {SGD} Learning of Sparse Functions
+               on Two-Layer Neural Networks},
+  booktitle = {Conference on Learning Theory (COLT)},
+  year      = {2022},
+  eprint    = {2202.08658},
+  archivePrefix = {arXiv},
+  annote    = {Companion paper to Abbe et al. 2023. Introduces the
+    "merged-staircase property" as a structural condition on the target
+    function that determines whether SGD achieves O(n) sample efficiency.
+    k-parity does NOT satisfy this property, confirming exponential
+    hardness. Relevant for understanding which subclasses of
+    F_{d,k,n} might be learnable by gradient-based routing.}
+}
+
+@inproceedings{kim2025transformers,
+  author    = {Kim, Juno and Suzuki, Taiji},
+  title     = {Transformers Provably Solve Parity Efficiently with
+               Chain of Thought},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2025},
+  eprint    = {2410.08633},
+  archivePrefix = {arXiv},
+  annote    = {Proves that (1) without intermediate supervision, any
+    finite-precision gradient method requires exponential iterations
+    to learn parity; (2) with chain-of-thought supervision (intermediate
+    parity labels), a 1-layer transformer learns parity in a single
+    gradient step under teacher forcing. The formal justification for
+    why Oracle-HTN's intermediate block-parity targets collapse
+    exponential -> polynomial complexity. Maps directly to the
+    HAN two-stage thesis: Stage 1 pre-training IS the CoT supervision.}
+}
+
+@article{blum2003noise,
+  author    = {Blum, Avrim and Kalai, Adam and Wasserman, Hal},
+  title     = {Noise-Tolerant Learning, the Parity Problem, and the
+               Statistical Query Model},
+  journal   = {Journal of the ACM},
+  volume    = {50},
+  number    = {4},
+  pages     = {506--519},
+  year      = {2003},
+  annote    = {The BKW algorithm: sub-exponential (but super-polynomial)
+    algorithm for learning parity with noise (LPN). Establishes that
+    LPN is conjectured cryptographically hard, connecting parity learning
+    to lattice-based cryptography. Relevant for establishing that the
+    hardness of routing discovery is not merely a failure of current
+    algorithms but may be fundamental.}
+}
+
+@article{daniely2020learning,
+  author    = {Daniely, Amit and Malach, Eran},
+  title     = {Learning Parities with Neural Networks},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2020},
+  eprint    = {2002.07400},
+  archivePrefix = {arXiv},
+  annote    = {Shows that two-layer neural networks can learn parities
+    efficiently when given the right architecture and initialization,
+    but gradient descent generically fails. Useful contrast for
+    separating expressivity from learnability in the HAN context.}
+}
+
+
+%% ============================================================
+%% THEME 2: Circuit Complexity & Transformer Expressivity
+%% ============================================================
+
+@article{furst1984parity,
+  author    = {Furst, Merrick and Saxe, James B. and Sipser, Michael},
+  title     = {Parity, Circuits, and the Polynomial-Time Hierarchy},
+  journal   = {Mathematical Systems Theory},
+  volume    = {17},
+  number    = {1},
+  pages     = {13--27},
+  year      = {1984},
+  annote    = {Proves that parity cannot be computed by constant-depth
+    polynomial-size circuits (AC0). First major result in circuit
+    complexity showing XOR is hard for shallow computation. Foundational
+    for arguing that flat transformers (which simulate TC0) face
+    principled expressivity limitations for deep compositional functions.}
+}
+
+@inproceedings{razborov1987lower,
+  author    = {Razborov, Alexander A.},
+  title     = {Lower Bounds on the Size of Bounded Depth Circuits over
+               a Complete Basis with Logical Addition},
+  journal   = {Mathematical Notes of the Academy of Sciences of the USSR},
+  volume    = {41},
+  number    = {4},
+  pages     = {333--338},
+  year      = {1987},
+  annote    = {Extends Furst-Saxe-Sipser to MOD-p gates using the
+    approximation method. Together with Smolensky (1987), establishes
+    that mod-q functions (q != p) cannot be approximated by MOD-p
+    circuits. Establishes the algebraic method for circuit lower bounds.
+    Relevant for understanding the depth separations that motivate HAN.}
+}
+
+@inproceedings{smolensky1987algebraic,
+  author    = {Smolensky, Roman},
+  title     = {Algebraic Methods in the Theory of Lower Bounds for
+               Boolean Circuit Complexity},
+  booktitle = {Proceedings of the 19th ACM Symposium on Theory of
+               Computing (STOC)},
+  pages     = {77--82},
+  year      = {1987},
+  annote    = {Companion to Razborov (1987). Shows MOD-p circuits cannot
+    compute MOD-q (p != q) in constant depth. Together these establish
+    the Razborov-Smolensky lower bounds. For the HAN thesis: flat
+    transformers computing in TC0 face fundamental barriers for XOR-type
+    functions, supporting the depth separation argument.}
+}
+
+@inproceedings{yun2020transformers,
+  author    = {Yun, Chulhee and Bhojanapalli, Srinadh and Rawat,
+               Ankit Singh and Reddi, Sashank J. and Kumar, Sanjiv},
+  title     = {Are Transformers Universal Approximators of
+               Sequence-to-Sequence Functions?},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2020},
+  eprint    = {1912.10077},
+  archivePrefix = {arXiv},
+  annote    = {Proves that transformer encoders are universal approximators
+    of continuous permutation-equivariant sequence-to-sequence functions.
+    Critical for separating expressivity from learnability: transformers
+    CAN represent parity in principle. The failure of flat models is
+    therefore an optimization/sample complexity problem, not an
+    architectural limitation. Used to sharpen the claim that SGD is
+    the bottleneck, not the model class.}
+}
+
+@article{merrill2023parallelism,
+  author    = {Merrill, William and Sabharwal, Ashish},
+  title     = {The Parallelism Tradeoff: Limitations of Log-Precision
+               Transformers},
+  journal   = {Transactions of the Association for Computational
+               Linguistics},
+  volume    = {11},
+  pages     = {531--545},
+  year      = {2023},
+  eprint    = {2207.00729},
+  archivePrefix = {arXiv},
+  annote    = {Characterizes log-precision transformers as computing in
+    uniform TC0, establishing a formal connection between transformer
+    depth/width and circuit complexity. Directly supports the claim that
+    L-layer transformers cannot compute depth-d compositional functions
+    with d >> L without exponential width. Provides the circuit complexity
+    grounding for the flat model lower bounds in the complexity table.}
+}
+
+@inproceedings{hahn2020theoretical,
+  author    = {Hahn, Michael},
+  title     = {Theoretical Limitations of Self-Attention in Neural
+               Sequence Models},
+  journal   = {Transactions of the Association for Computational
+               Linguistics},
+  volume    = {8},
+  pages     = {156--171},
+  year      = {2020},
+  annote    = {Proves formal limitations of self-attention on formal
+    language tasks, including parity. Shows that transformers with
+    hard attention cannot recognize certain regular languages. Complements
+    Merrill & Sabharwal by providing task-specific impossibility results.}
+}
+
+
+%% ============================================================
+%% THEME 3: MDL, Kolmogorov Complexity & Optimal Induction
+%% ============================================================
+
+@article{rissanen1978modeling,
+  author    = {Rissanen, Jorma},
+  title     = {Modeling by Shortest Data Description},
+  journal   = {Automatica},
+  volume    = {14},
+  number    = {5},
+  pages     = {465--471},
+  year      = {1978},
+  annote    = {Founding paper of the Minimum Description Length (MDL)
+    principle. Formalizes the idea that the best model is the one that
+    gives the shortest combined description of the model and the data
+    given the model. The operational version of Occam's Razor. Directly
+    relevant to the "adaptive routing as MDL minimization" direction:
+    finding the partition S* that minimizes L(S) + L(residuals|S).}
+}
+
+@book{grunwald2007mdl,
+  author    = {Gr{\"u}nwald, Peter},
+  title     = {The Minimum Description Length Principle},
+  publisher = {MIT Press},
+  year      = {2007},
+  annote    = {Comprehensive treatment of MDL theory. Covers NML
+    (normalized maximum likelihood), Bayesian connections, consistency
+    proofs, and applications. Chapter 17 on model selection is
+    particularly relevant. The go-to reference for rigorous MDL
+    arguments. If pursuing MDL-based routing as a thesis direction,
+    this is required reading.}
+}
+
+@book{li2008kolmogorov,
+  author    = {Li, Ming and Vit{\'a}nyi, Paul},
+  title     = {An Introduction to {Kolmogorov} Complexity and Its
+               Applications},
+  edition   = {3rd},
+  publisher = {Springer},
+  year      = {2008},
+  annote    = {Standard reference for Kolmogorov complexity and
+    Solomonoff induction. Chapters 4-5 cover the universal prior
+    2^{-K(H)} and its optimality properties. Chapter 7 covers
+    learning theory applications. The invariance theorem (K is
+    UTM-independent up to a constant) is here. Essential background
+    for understanding why "no inductive bias" is impossible in finite
+    sample settings.}
+}
+
+@article{solomonoff1964formal,
+  author    = {Solomonoff, Ray J.},
+  title     = {A Formal Theory of Inductive Inference, Parts {I} and {II}},
+  journal   = {Information and Control},
+  volume    = {7},
+  number    = {1--2},
+  pages     = {1--22, 224--254},
+  year      = {1964},
+  annote    = {Original paper proposing Solomonoff induction: assign prior
+    probability 2^{-K(H)} to each computable hypothesis, update by Bayes.
+    Provably optimal in the sense of minimizing cumulative prediction
+    error over all computable environments. The theoretical ceiling for
+    the "no prespecified solution space" claim. Relevant as the ideal
+    benchmark against which practical algorithms (including HAN) are
+    compared.}
+}
+
+@article{blumer1987occam,
+  author    = {Blumer, Anselm and Ehrenfeucht, Andrzej and Haussler, David
+               and Warmuth, Manfred K.},
+  title     = {Occam's Razor},
+  journal   = {Information Processing Letters},
+  volume    = {24},
+  number    = {6},
+  pages     = {377--380},
+  year      = {1987},
+  annote    = {Formalizes the Occam's Razor bound: if hypothesis H has
+    description length L(H) bits and is consistent with m examples,
+    then generalization error <= O(L(H)/m + log(1/delta)/m). Proves
+    that short consistent hypotheses generalize well. The formal basis
+    for the claim that tree_parity's low Kolmogorov complexity means
+    few samples suffice in principle (78 samples theoretically adequate).
+    Separates the information-theoretic and computational questions.}
+}
+
+
+%% ============================================================
+%% THEME 4: Compositional Function Classes & Hierarchy
+%% ============================================================
+
+@article{poggio2017why,
+  author    = {Poggio, Tomaso and Mhaskar, Hrushikesh and Rosasco, Lorenzo
+               and Miranda, Brando and Liao, Qianli},
+  title     = {Why and When Can Deep -- but Not Shallow -- Networks Avoid
+               the Curse of Dimensionality: A Review},
+  journal   = {International Journal of Automation and Computing},
+  volume    = {14},
+  number    = {5},
+  pages     = {503--519},
+  year      = {2017},
+  annote    = {Analyzes compositional functions of the form
+    f(x) = h(g1(x_S1), g2(x_S2), ...) and proves that deep networks
+    approximate them with exponentially fewer parameters than shallow
+    networks. Directly formalizes the "decomposition efficiency theorem"
+    intuition. The function class they analyze is close to F_{d,k,n}.
+    Key result: deep networks avoid the curse of dimensionality for
+    compositional functions; shallow networks do not.}
+}
+
+@inproceedings{mhaskar2016learning,
+  author    = {Mhaskar, Hrushikesh and Liao, Qianli and Poggio, Tomaso},
+  title     = {Learning Functions: When Is Deep Better Than Shallow?},
+  booktitle = {arXiv preprint},
+  eprint    = {1603.00988},
+  archivePrefix = {arXiv},
+  year      = {2016},
+  annote    = {Proves depth separation results: compositional functions
+    require exponentially many parameters if approximated by shallow
+    networks but only polynomially many with deep networks. The formal
+    version of the "why hierarchy helps" argument. Useful for stating
+    the param complexity bounds in the complexity landscape table.}
+}
+
+@inproceedings{cohen2016expressive,
+  author    = {Cohen, Nadav and Sharir, Or and Shashua, Amnon},
+  title     = {On the Expressive Power of Deep Learning: A Tensor Analysis},
+  booktitle = {Conference on Learning Theory (COLT)},
+  year      = {2016},
+  eprint    = {1509.05009},
+  archivePrefix = {arXiv},
+  annote    = {Uses tensor decomposition to analyze the expressive power
+    of deep vs. shallow networks. Shows that functions computable by
+    deep networks of polynomial size require exponential-size shallow
+    networks. Framed in terms of hierarchical Tucker decompositions.
+    Provides a tensor-algebraic formalism for compositional functions
+    that complements the circuit complexity approach.}
+}
+
+@inproceedings{montufar2014number,
+  author    = {Montufar, Guido F. and Pascanu, Razvan and Cho, Kyunghyun
+               and Bengio, Yoshua},
+  title     = {On the Number of Linear Regions of Deep Neural Networks},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2014},
+  eprint    = {1402.1869},
+  archivePrefix = {arXiv},
+  annote    = {Shows that deep ReLU networks can have exponentially more
+    linear regions than shallow networks of the same size. Concrete
+    measure of expressive power as a function of depth. Useful background
+    for understanding why depth is not just a convenience but a
+    computational necessity for compositional functions.}
+}
+
+@book{odonnell2014analysis,
+  author    = {O'Donnell, Ryan},
+  title     = {Analysis of {Boolean} Functions},
+  publisher = {Cambridge University Press},
+  year      = {2014},
+  annote    = {Definitive textbook on Fourier analysis of Boolean
+    functions. Covers Fourier coefficients, noise sensitivity, learning
+    theory applications, and hardness results. Chapter 3 on learning
+    (including parity hardness) and Chapter 7 on circuit lower bounds
+    are directly relevant. The result that k-XOR has all Fourier weight
+    at degree k (hence invisible to low-degree polynomial methods
+    including gradient descent) is treated rigorously here.}
+}
+
+
+%% ============================================================
+%% THEME 5: Inductive Biases in Deep Learning
+%% ============================================================
+
+@article{battaglia2018relational,
+  author    = {Battaglia, Peter W. and Hamrick, Jessica B. and Bapst, Victor
+               and Sanchez-Gonzalez, Alvaro and Zambaldi, Vinicius and
+               Malinowski, Mateusz and Tacchetti, Andrea and Raposo, David
+               and Santoro, Adam and Faulkner, Ryan and others},
+  title     = {Relational Inductive Biases, Deep Learning, and Graph Networks},
+  journal   = {arXiv preprint},
+  eprint    = {1806.01261},
+  archivePrefix = {arXiv},
+  year      = {2018},
+  annote    = {Systematic taxonomy of inductive biases in deep learning
+    architectures: locality (CNNs), equivariance (symmetry), relational
+    structure (GNNs), compositionality. Argues that the right inductive
+    biases are what allow sample-efficient learning. The conceptual
+    framework most directly relevant to the thesis claim that HAN's
+    compositionality bias is necessary and sufficient for the function
+    class F_{d,k,n}. A paper to cite when justifying why inductive bias
+    matters and how to choose it.}
+}
+
+@article{bronstein2021geometric,
+  author    = {Bronstein, Michael M. and Bruna, Joan and Cohen, Taco
+               and Veli{\v{c}}kovi{\'{c}}, Petar},
+  title     = {Geometric Deep Learning: Grids, Groups, Graphs,
+               Geodesics, and Gauges},
+  journal   = {arXiv preprint},
+  eprint    = {2104.13478},
+  archivePrefix = {arXiv},
+  year      = {2021},
+  annote    = {Blueprint paper for geometric deep learning: formalizes
+    how symmetry constraints (locality, equivariance, gauge invariance)
+    can be embedded as inductive biases. Shows CNNs, GNNs, and
+    transformers all as special cases of a general symmetry-equivariant
+    framework. Relevant for the symmetry component of HAN's inductive
+    biases and for the block-permutation equivariance in the aggregator.}
+}
+
+@inproceedings{mitchell1980need,
+  author    = {Mitchell, Tom M.},
+  title     = {The Need for Biases in Learning Generalizations},
+  institution = {Rutgers University},
+  year      = {1980},
+  annote    = {Early foundational argument that any learning system must
+    have inductive biases to generalize beyond training data. Precedes
+    the formal no-free-lunch theorem but makes the philosophical point
+    clearly. Useful as a historical reference when framing the
+    "no inductive bias = no generalization" argument.}
+}
+
+@article{wolpert1997no,
+  author    = {Wolpert, David H.},
+  title     = {The Lack of A Priori Distinctions Between Learning Algorithms},
+  journal   = {Neural Computation},
+  volume    = {8},
+  number    = {7},
+  pages     = {1341--1390},
+  year      = {1996},
+  annote    = {Formal statement of the No Free Lunch theorem: averaged
+    over all possible target functions, all learning algorithms perform
+    equally. Rigorously implies that any claim of superiority (including
+    HAN) must specify the function class. The formal justification for
+    restricting claims to F_{d,k,n} rather than claiming universal
+    optimality.}
+}
+
+
+%% ============================================================
+%% THEME 6: Routing, Mixture of Experts & Hierarchical Models
+%% ============================================================
+
+@article{jacobs1991adaptive,
+  author    = {Jacobs, Robert A. and Jordan, Michael I. and Nowlan,
+               Steven J. and Hinton, Geoffrey E.},
+  title     = {Adaptive Mixtures of Local Experts},
+  journal   = {Neural Computation},
+  volume    = {3},
+  number    = {1},
+  pages     = {79--87},
+  year      = {1991},
+  annote    = {Original Mixture of Experts (MoE) paper. Proposes soft
+    routing via a gating network trained jointly with local experts.
+    The direct ancestor of Learned-HTN's architecture. The "chicken
+    and egg" problem identified in the HAN thesis appears here in
+    embryonic form. Historically important; citing this anchors HAN
+    in a 30-year research tradition.}
+}
+
+@article{jordan1994hierarchical,
+  author    = {Jordan, Michael I. and Jacobs, Robert A.},
+  title     = {Hierarchical Mixtures of Experts and the {EM} Algorithm},
+  journal   = {Neural Computation},
+  volume    = {6},
+  number    = {2},
+  pages     = {181--214},
+  year      = {1994},
+  annote    = {Extends MoE to a tree-structured hierarchy using EM
+    rather than gradient descent for training. The hierarchical structure
+    maps directly to F_{d,k,n}. EM avoids some of the gradient
+    pathologies of Gumbel-softmax by treating routing as a latent
+    variable. Potentially relevant as an alternative training protocol
+    for Stage 2 of the HAN two-stage scheme.}
+}
+
+@article{fedus2022switch,
+  author    = {Fedus, William and Zoph, Barret and Shazeer, Noam},
+  title     = {Switch Transformers: Scaling to Trillion Parameter Models
+               with Simple and Efficient Sparsity},
+  journal   = {Journal of Machine Learning Research},
+  volume    = {23},
+  number    = {120},
+  pages     = {1--39},
+  year      = {2022},
+  annote    = {Modern large-scale MoE with top-1 hard routing. Achieves
+    significant speedups over dense transformers. Notable because it
+    uses hard routing (not soft Gumbel) with a load-balancing auxiliary
+    loss. Empirically successful at scale but routing is still learned
+    jointly with experts (the chicken-and-egg problem). Useful as a
+    baseline showing that joint routing can work at scale even if it
+    fails on parity-style tasks requiring discrete decomposition.}
+}
+
+@inproceedings{jang2017categorical,
+  author    = {Jang, Eric and Gu, Shixiang and Poole, Ben},
+  title     = {Categorical Reparameterization with {Gumbel-Softmax}},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2017},
+  eprint    = {1611.01144},
+  archivePrefix = {arXiv},
+  annote    = {Introduces the Gumbel-softmax trick: differentiable
+    approximation to categorical sampling via the Gumbel distribution.
+    The mechanism used in Learned-HTN for differentiable routing.
+    The thesis's empirical finding that Gumbel-softmax fails to discover
+    discrete partitions is a direct negative result about this approach.
+    Essential citation when explaining why gradient-based routing fails.}
+}
+
+@inproceedings{maddison2017concrete,
+  author    = {Maddison, Chris J. and Mnih, Andriy and Teh, Yee Whye},
+  title     = {The Concrete Distribution: A Continuous Relaxation of
+               Discrete Random Variables},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2017},
+  eprint    = {1611.00712},
+  archivePrefix = {arXiv},
+  annote    = {Independent concurrent discovery of the same relaxation
+    as Jang et al. (2017), framed as the "Concrete distribution."
+    Provides complementary theoretical analysis of the relaxation's
+    properties as temperature -> 0. Typically cited alongside Jang et
+    al. when using Gumbel-softmax/Concrete relaxations.}
+}
+
+@inproceedings{shazeer2017outrageously,
+  author    = {Shazeer, Noam and Mirhoseini, Azalia and Maziarz, Krzysztof
+               and Davis, Andy and Le, Quoc and Hinton, Geoffrey and Dean, Jeff},
+  title     = {Outrageously Large Neural Networks: The Sparsely-Gated
+               Mixture-of-Experts Layer},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2017},
+  eprint    = {1701.06538},
+  archivePrefix = {arXiv},
+  annote    = {First large-scale sparse MoE for deep learning with
+    top-k routing and trainable gating. Introduces the load balancing
+    auxiliary loss used in Learned-HTN. Shows MoE routing can be
+    learned at scale for language modeling. The gap between this
+    success and HAN's failure on parity is informative: language
+    modeling likely does not require discovering discrete combinatorial
+    partitions, while parity does.}
+}
+
+
+%% ============================================================
+%% THEME 7: Online Learning & Minimax Regret
+%% ============================================================
+
+@book{cesa2006prediction,
+  author    = {Cesa-Bianchi, Nicolo and Lugosi, G{\'a}bor},
+  title     = {Prediction, Learning, and Games},
+  publisher = {Cambridge University Press},
+  year      = {2006},
+  annote    = {Definitive text on online learning theory. Chapters 2-3
+    on the minimax regret framework, the exponential weights algorithm,
+    and the connection to MDL. The minimax regret view (minimize
+    worst-case regret vs. best fixed hypothesis) is the formal analog
+    of the "adaptive minimax learning" intuition in the thesis framing.
+    Optimal strategies assign weights proportional to 2^{-L(H)},
+    connecting online learning back to Kolmogorov complexity.}
+}
+
+@article{vovk1990aggregating,
+  author    = {Vovk, Volodya},
+  title     = {Aggregating Strategies},
+  booktitle = {Proceedings of the 3rd Annual Workshop on Computational
+               Learning Theory (COLT)},
+  pages     = {371--386},
+  year      = {1990},
+  annote    = {Introduces the Aggregating Algorithm: a general strategy
+    for online prediction that achieves near-optimal minimax regret.
+    The strategy is to predict as a weighted mixture of all experts,
+    weights updated multiplicatively. Foundational for the connection
+    between minimax regret and Bayesian inference. Relevant for
+    framing HAN's routing as a model selection problem rather than
+    just a classification problem.}
+}
+
+@article{shalev2012online,
+  author    = {Shalev-Shwartz, Shai},
+  title     = {Online Learning and Online Convex Optimization},
+  journal   = {Foundations and Trends in Machine Learning},
+  volume    = {4},
+  number    = {2},
+  pages     = {107--194},
+  year      = {2012},
+  annote    = {Survey of online convex optimization with regret bounds.
+    Covers Follow-the-Regularized-Leader (FTRL) and its connections
+    to Bayesian updating. Useful background for formalizing the
+    "adaptive routing as online model selection" idea. Also covers
+    the conditions under which minimax-optimal strategies are
+    computationally tractable.}
+}
+
+
+%% ============================================================
+%% THEME 8: Chain of Thought, Intermediate Supervision &
+%%           Hierarchical Reasoning in LLMs
+%% ============================================================
+
+@inproceedings{wei2022chain,
+  author    = {Wei, Jason and Wang, Xuezhi and Schuurmans, Dale and
+               Bosma, Maarten and Xia, Fei and Chi, Ed and Le, Quoc V.
+               and Zhou, Denny},
+  title     = {Chain-of-Thought Prompting Elicits Reasoning in Large
+               Language Models},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2022},
+  eprint    = {2201.11903},
+  archivePrefix = {arXiv},
+  annote    = {Empirical demonstration that intermediate reasoning steps
+    (chain of thought) dramatically improve LLM performance on complex
+    tasks. The empirical counterpart to Kim & Suzuki's theoretical result.
+    Oracle-HTN's block-parity intermediate targets are precisely the
+    "chain of thought" that makes the task tractable. Useful for
+    connecting the HAN theory to the practical LLM literature.}
+}
+
+@inproceedings{nye2021work,
+  author    = {Nye, Maxwell and Andreassen, Anders Johan and Gur-Ari, Guy
+               and Micali, Silvio and Stubblefield, Adam and Bers, Joshua
+               and Sheridan, Tim and Eisenstein, Jacob and Schulz, Eric
+               and Sedoc, Johan and others},
+  title     = {Show Your Work: Scratchpads for Intermediate Computation
+               with Language Models},
+  booktitle = {arXiv preprint},
+  eprint    = {2112.00114},
+  archivePrefix = {arXiv},
+  year      = {2021},
+  annote    = {Proposes training LLMs with explicit "scratchpads" for
+    intermediate computation. The theoretical grounding is that
+    scratchpads enable the model to implement multi-step algorithms
+    that would require exponential size in a single forward pass.
+    Maps to Oracle-HTN: the block-parity summaries ARE the scratchpad.
+    Provides practical motivation for the intermediate supervision
+    in Stage 1 of the two-stage training protocol.}
+}
+
+
+%% ============================================================
+%% THEME 9: Sample Complexity & PAC Learning (background)
+%% ============================================================
+
+@book{shalev2014understanding,
+  author    = {Shalev-Shwartz, Shai and Ben-David, Shai},
+  title     = {Understanding Machine Learning: From Theory to Algorithms},
+  publisher = {Cambridge University Press},
+  year      = {2014},
+  annote    = {Standard graduate textbook for statistical learning theory.
+    Chapters 2-6 on PAC learning, VC dimension, and Rademacher complexity
+    provide the background framework within which the HAN complexity
+    results should be stated. Chapter 7 on nonuniform learning
+    (Occam's Razor, MDL) directly relevant. Cite this for standard
+    definitions.}
+}
+
+@book{vapnik1998statistical,
+  author    = {Vapnik, Vladimir N.},
+  title     = {Statistical Learning Theory},
+  publisher = {Wiley},
+  year      = {1998},
+  annote    = {Original source for VC theory, structural risk minimization,
+    and the bias-variance tradeoff. Structural risk minimization (SRM)
+    is the operational form of MDL for hypothesis classes with nested
+    complexity. Relevant background for any claim about optimal model
+    selection within F_{d,k,n}.}
+}
