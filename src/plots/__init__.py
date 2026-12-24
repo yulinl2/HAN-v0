@@ -30,6 +30,15 @@ Modules
     provide a stronger learning signal per example, resulting in steeper
     sample-efficiency curves on positive-case tasks.
 
-All plotting functions accept a ``results`` dict (model name -> split
+``plot_budget_frontier``
+    Accuracy vs. parameter count with Pareto frontier overlays.  The
+    descriptive budget-performance diagnostic for the hypothesis that
+    hierarchy has an advantage on positive cases but not negative controls.
+    Includes a two-panel view by task type. Parameter count is not a
+    compute budget; cross-task envelopes do not establish matched-task gains.
+
+Most plotting functions accept a ``results`` dict (model name -> split
 name -> metrics dict) and produce PNG files with consistent styling.
+``plot_budget_frontier`` instead consumes the per-task
+``experiment_results.json`` schema (task name -> metadata / models).
 """
