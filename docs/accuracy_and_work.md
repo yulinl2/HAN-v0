@@ -115,3 +115,8 @@ Compare independent starts, an unchanged policy and equally many random
 attempts. Withhold readability, reuse and hierarchy ratings from the
 learning signal when testing whether they arise spontaneously. An equally
 effective solution with different structure is evidence against necessity.
+
+
+## 2026-12-25 independent observation-channel and archive audit
+
+[Exact source and all 24 group replays](evidence/2026-12-25-actor-channel/audit.md). The latest April benchmark artifact combines the original run and a separate tree-formula rerun under a changed observation channel; the retained history and top-level scalar can refer to different runs. The conditional hidden-matching Bayes baseline is 349/525; 97 of 297 positive sparse cases retain two visible certificates under flat truncation, versus all 297 under oracle segment input. These are source-derived deterministic controls and retrospective recorded results, not new training or matched-channel architectural superiority. See the explicit limitations and prospective matched-information design.
