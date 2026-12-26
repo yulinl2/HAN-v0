@@ -1,6 +1,6 @@
 # HAN Separation Benchmark
 
-**When Hierarchical Architectures Help — and When They Should Not**
+**Testing when a supplied decomposition helps, and what remains unidentified**
 
 ## Purpose
 
@@ -10,19 +10,18 @@ This benchmark tests a specific claim:
 > They should outperform flat models specifically on tasks where the target
 > computation admits a **sufficient, verifiable, compositional summary**.
 
-The benchmark includes both **positive cases** (where compositional summaries
-exist) and **negative controls** (where local summaries are insufficient).
+The six synthetic task families were designed to vary compositional structure; the labels “positive” and “negative” are design labels, not demonstrated impossibility claims. The archived experiment does **not** isolate the causal effect of hierarchy. See the [2026-12-25 source-pinned actor/channel audit](docs/evidence/2026-12-25-actor-channel/audit.md) and [current correction](reports/BENCHMARK_REPORT.md#current-interpretation-and-next-decision).
 
 ## Key Findings
 
-### 1. Hierarchy Works — When Given the Decomposition
+### 1. Supplied decomposition and observation channels differ
 
 | Model | tree_parity | Status |
 |---|---|---|
-| Oracle-HTN | **1.000** | Perfect — given block boundaries |
-| Flat Transformer | 0.515 | Chance — can't solve compositional XOR |
-| Learned-HTN | 0.515 | Chance — routing never converges |
-| Two-Stage Learned | 0.515 | Chance — even pre-trained agent fails |
+| Oracle-HTN | **1.000** | Observed perfect accuracy with supplied boundaries |
+| Flat Transformer | 0.515 | Near chance in this run; no impossibility result |
+| Learned-HTN | 0.515 | Near chance in this run |
+| Two-Stage Learned | 0.515 | Near chance in this run |
 
 In the [2026-04-08 benchmark](reports/BENCHMARK_REPORT.md#63-separation-summary),
 Oracle-HTN reached 1.000 on tree parity and sparse certificate retrieval.
@@ -33,15 +32,14 @@ histories, both flat models ended at 67%. One reached 67% earlier, while
 the other was ahead at 200 seconds. [Replay the comparison, 2026-12-22](docs/accuracy_and_work.md)
 and see why the archived “test_acc” also influenced when training stopped.
 
-### 2. Routing Is the Fundamental Bottleneck
+### 2. Learned routing is an unresolved mechanism
 
 Learned-HTN (Gumbel-softmax routing) degenerates to a flat transformer.
 The two-stage experiment (pre-train LocalAgent to 1.000 on isolated blocks,
-freeze, train router) confirms: even with a perfect agent, gradient-based
-routing cannot discover discrete segment boundaries.
+freeze, train router) documents a failed optimization attempt, not proof that gradient-based routing cannot discover discrete boundaries. Match information, supervision, and costs before attributing the gap to routing.
 See [`docs/two_stage_training_thesis.md`](docs/two_stage_training_thesis.md).
 
-### 3. Decomposition Provides Exponential Data Efficiency
+### 3. Supplied features reduce measured sample requirements in this fixture
 
 Classical ML baselines reveal the fundamental structure:
 
@@ -54,7 +52,7 @@ Classical ML baselines reveal the fundamental structure:
 
 Decision trees with pre-computed block parities solve tree_parity with 1k
 examples. Without decomposition, they need 50k (50×). Logistic regression
-fails at ALL feature levels — XOR is unlearnable by smooth optimization.
+fails at the reported feature levels. Linear logistic regression lacks the required interaction representation here; this is not an impossibility result for smooth optimization or nonlinear learners.
 See [`scripts/run_rf_experiment.py`](scripts/run_rf_experiment.py).
 
 ### 4. Theoretical Grounding
@@ -63,7 +61,7 @@ Our results match established complexity theory on parity learning:
 
 | Setting | Sample complexity | Our result |
 |---|---|---|
-| SGD, no decomposition | n^Ω(k) (SQ lower bound) | Flat transformer ≈ 0.50 |
+| Restricted SQ parity-learning setting | SQ bounds under their stated assumptions | Flat transformer ≈ 0.50 (not proof that the bound applies) |
 | SGD + CoT supervision | Polynomial (Kim & Suzuki 2025) | Oracle-HTN = 1.000 |
 | Decision tree, with decomposition | O(2^k_local) | DT(4 parities) = 1.000 |
 | Decision tree, without | O(2^k_total) | DT(12 bits) needs 50k |
@@ -77,8 +75,7 @@ Full theoretical analysis with citations:
 HAN's architecture — weak local models composed via coordination — belongs
 to a lineage including Mixture of Experts (Jacobs et al. 1991), Hierarchical
 MoE (Jordan & Jacobs 1994), Stacking (Wolpert 1992), and Boosting (Schapire
-1990). The critical finding: **no established method learns spatial
-decomposition end-to-end from task loss at small scale.** Methods that
+1990). The literature survey motivates a question, not an exhaustive impossibility result: can task-loss-only learning discover spatial decomposition at small scale? Methods that
 succeed either don't decompose the input (boosting), have decomposition
 given externally (Oracle-HTN, co-training), or use massive scale with
 heuristics (Switch Transformer). The routing problem was already visible
@@ -94,8 +91,8 @@ in the HME literature 30 years ago. Full survey in
 | 2 | Segmented Addition / Carry Propagation | Positive | Partial sum + carry |
 | 3 | Tree Formula / Circuit Value | Positive | Subtree value |
 | 4 | Sparse Certificate Retrieval | Positive | Certificate validity |
-| 5 | Cross-Block Random Matching | Negative | None (global pairing) |
-| 6 | Global Pseudohash Control | Negative | None (global mixing) |
+| 5 | Cross-Block Random Matching | Negative design label | Hidden pairing; nontrivial conditional MAP |
+| 6 | Global Pseudohash Control | Negative design label | Global mixing; exact recurrence baseline |
 
 ## Quick Start
 
@@ -123,7 +120,7 @@ pytest tests/
 - **Flat Transformer**: Encoder-only, [CLS] pooling. The null hypothesis.
 - **Flat + Intermediate**: Same architecture + auxiliary intermediate heads.
 - **Oracle-HTN**: LocalAgent per segment + GlobalAggregator, given ground-truth
-  boundaries. The upper bound for hierarchy.
+  boundaries and task-specific extra channels. An oracle configuration, not an architecture-independent upper bound.
 - **Learned-HTN**: Same architecture but must discover segments via
   Gumbel-softmax routing. The critical test (currently fails).
 
@@ -131,7 +128,7 @@ pytest tests/
 
 | Document | Contents |
 |---|---|
-| [`reports/BENCHMARK_REPORT.md`](reports/BENCHMARK_REPORT.md) | Full scientific report with statistical tests and plots |
+| [`reports/BENCHMARK_REPORT.md`](reports/BENCHMARK_REPORT.md) | Historical report, corrected interpretation and statistical decision plan |
 | [`docs/model_internals_deep_dive.md`](docs/model_internals_deep_dive.md) | Verbatim samples, architectures, training milestones, weight evolution, classical ML baselines |
 | [`docs/two_stage_training_thesis.md`](docs/two_stage_training_thesis.md) | Two-stage training insight + experimental results |
 | [`docs/parity_learning_complexity.md`](docs/parity_learning_complexity.md) | Theoretical complexity of parity learning (SQ bounds, leap complexity, CoT, DT/RF) |
