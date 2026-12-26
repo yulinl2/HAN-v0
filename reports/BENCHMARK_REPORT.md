@@ -1,4 +1,29 @@
 # HAN Separation Benchmark Report
+
+## Current interpretation and next decision
+
+**Correction, 2026-12-26.** The April 8 archive shows descriptive results for four configurations on six synthetic tasks and three seeds. It does **not** establish a causal architecture advantage, an impossibility for learned routing or a no-summary/chance theorem for the negative tasks. The interpretation below supersedes the historical abstract, discussion, significance interpretation and scorecard; the original report remains available [at its immutable snapshot](https://github.com/yulinl2/HAN-v0/blob/88cdd01581932eaf9c268e50559d16ad8088d419/reports/BENCHMARK_REPORT.md).
+
+The [December 25 source-pinned observation-channel audit](../docs/evidence/2026-12-25-actor-channel/audit.md) supplies the decisive corrections:
+
+- The source generator's hidden matching has 105 possible pairings. Exact conditional MAP under its specified uniform matching law is 349/525 (66.48%), with realized MAP 399/600. The archived models' near-chance scores do not show an absence of usable information. The oracle also receives actual pairing information. A zero observed difference and p=1 do not establish equivalence or a structural negative-control theorem.
+- Sparse certificate prompts exceed the flat 256-token input limit on all 600 regenerated worlds. Only 97 of 297 positive worlds retain two visible valid witnesses in the flat channel, versus all 297 with oracle segments. Oracle's $0.883$ positive-task mean versus flat $0.623$ is confounded by information available to each configuration, as well as decomposition and supervision. In particular, the tree-formula rerun adds root-gate information; the latest JSON is a composite, not a single uninterrupted run.
+- The later pinned runner builds vocabulary from train and test inputs and uses test accuracy for stopping. Historical scores are post-selection, not untouched test generalization. The later source is not an immutable record of the original execution environment. Retained median histories and first-run top-level fields can disagree; oracle boundary discovery/extra-information cost was not charged.
+- The tree-formula difference (+0.025, reported p=0.2617 from three seeds) is inconclusive; increasing sample size merely to obtain significance is not a scientific objective. The reported task-specific p-values characterize the historical protocol and do not cure channel confounding.
+
+**What remains worth testing.** The causal question is whether organizing equivalent information into local summaries makes acquisition, prediction or execution cheaper at matched accuracy, and under what generator and observation conditions it does so. An exact target calculation or supplied-structure oracle can be useful as a control; it is not evidence that an actor discovered the structure.
+
+Before new evaluation, register the following experiment contract, not an instruction to spend or run:
+
+1. Factor architecture (flat/hierarchical), boundary information (same supplied boundaries to both, or neither), and local supervision (same targets and loss budget on/off) independently. Hold token content and sufficient information identical; verify actual per-example visible input and truncation, including pairings, root gates and certificate witnesses. Treat hidden-task and provided-task information conditions separately.
+2. Fix train-only vocabulary, nested validation selection and stopping, paired task instances and seeds, total resource accounting (including boundary discovery, local supervision and routing), and one untouched held-out split evaluated once. Include held-out *generator compositions* or changed grouping, not only draws from a known generator. Preserve failed jobs and full trajectories, and hash the executed generator and runner.
+3. Use exact hidden-matching conditional MAP as the reference when pairing is unobserved, and exact target recurrence/full-certificate reference when the requisite observations are available. For each actor, measure both recovered structure/valid witness and downstream accuracy-cost tradeoff at that same information budget.
+4. Before opening outcomes, specify a practically meaningful accuracy-at-fixed-total-work or work-at-fixed-accuracy contrast, an equivalence margin, paired uncertainty procedure, power sufficient to distinguish the registered margins, and multiplicity. A confidence interval crossing zero or a practically meaningful threshold is inconclusive; equivalence needs both bounds inside the registered margin. Only a replicated matched contrast with mechanism-specific transfer/ablation evidence supports a causal mechanism claim. Do not chase significance or add experiments merely to improve a small historical margin.
+
+No new model run or claim of novelty is made by this correction. Historical tables, raw archives and original experimental provenance remain useful.
+
+## Historical April 2026 report (retained; interpretation superseded)
+
 ## Layer I: Toy / Theorem-Facing Results
 
 > **Abstract.** We evaluate four neural architectures -- Flat Transformer, Flat with

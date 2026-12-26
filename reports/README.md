@@ -1,5 +1,7 @@
 # `reports/` -- Experiment Records & Audits
 
+> **2026-12-26 status:** Historical April results only. The [current interpretation and next decision](BENCHMARK_REPORT.md#current-interpretation-and-next-decision) supersede causal architecture and structural negative-control claims. Same-information/supervision comparisons, untouched evaluation and practical-effect margins are required. Earlier prose and data remain as provenance; no new run was conducted.
+
 Runtime artifacts from benchmark development. For design documents and
 specifications, see `docs/`.
 
