@@ -1,5 +1,7 @@
 ## 6. Statistical Significance
 
+> **2026-12-26 status:** Historical April results only. The [current interpretation and next decision](../BENCHMARK_REPORT.md#current-interpretation-and-next-decision) supersede causal architecture and structural negative-control claims. Same-information/supervision comparisons, untouched evaluation and practical-effect margins are required. Earlier prose and data remain as provenance; no new run was conducted.
+
 This section formalizes whether the accuracy differences reported earlier are
 statistically reliable or could plausibly arise from random seed variation.
 All tests use a two-sided independent-samples t-test across 3 training seeds,
