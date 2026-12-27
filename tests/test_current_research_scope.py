@@ -80,3 +80,26 @@ def test_scope_labels_generated_scientific_headline():
     rf=(ROOT/"scripts/run_rf_experiment.py").read_text()
     assert "KEY FINDING: Decomposition provides exponential" not in rf
     assert "does not identify exponential data efficiency" in rf
+
+
+def test_current_reading_path_does_not_promote_archived_interpretation():
+    readme=(ROOT/"README.md").read_text()
+    for unsupported in ("Our results match established complexity theory",
+                        "DT(12 bits) needs 50k", "Linear model, any features",
+                        "They need 50k", "degenerates to a flat transformer",
+                        "Classical ML baselines reveal the fundamental structure"):
+        assert unsupported.lower() not in readme.lower()
+    for distinction in ("representational complexity, not a training-sample lower bound",
+                        "neither identifies a necessary training-set size",
+                        "suitable nonlinear features can represent XOR",
+                        "no empirical proof of necessary sample size"):
+        assert distinction in readme
+    for path in ("docs/two_stage_training_thesis.md",
+                 "docs/parity_learning_complexity.md",
+                 "docs/meta_han_demo_story.md",
+                 "docs/model_internals_deep_dive.md"):
+        prologue=(ROOT/path).read_text().splitlines()[:5]
+        notice=" ".join(prologue)
+        assert "Archived interpretation after accepted #31" in notice
+        assert "source-pinned actor/channel audit" in notice
+        assert "current interpretation" in notice

@@ -1,5 +1,7 @@
 # Two-Stage Training Thesis for HAN
 
+> **Archived interpretation after accepted #31 (2026-12-26):** The April document below is an archival optimization hypothesis and result. Its asserted root cause, gradient-routing impossibility and architectural necessity are not identified by the unequal information/supervision, failed variants or test-selected observations. The current question is mechanism under matched observation, supervision and costs. See the [source-pinned actor/channel audit](evidence/2026-12-25-actor-channel/audit.md) and [current interpretation](../reports/BENCHMARK_REPORT.md#current-interpretation-and-next-decision).
+
 **Date:** 2026-04-09
 **Context:** Insight from Learned-HTN debugging session
 

@@ -24,7 +24,7 @@ scripts/
 docs/             # Research docs, theses, deep dives
 reports/          # Benchmark results (JSON) + plots + reports
 configs/          # YAML configs
-tests/            # pytest suite (7 test files)
+tests/            # engineering regression suite
 ```
 
 ## Current and historical commands
@@ -41,7 +41,7 @@ Archived commands require `--historical-reproduction /absolute/existing/output-d
 
 ## Historical observations and unresolved successor
 
-The retained tree-parity comparisons measure unequal supplied boundaries, feature visibility, supervision and test-selected outcomes, not causal hierarchy. Oracle scored 1.000; flat/learned/two-stage scored near chance in the retained runs. The limited linear model cannot represent XOR, which does not establish a general learning impossibility or exponential sample-complexity law. Failed routing variants do not identify the cause. Crossblock matching has a nontrivial conditional MAP baseline, and sparse certificate visibility differs under truncation. Preserve these source-backed observations, not the prior interpretation.
+The retained tree-parity comparisons measure unequal supplied boundaries, feature visibility, supervision and test-selected outcomes, not causal hierarchy. Oracle scored 1.000; flat/learned/two-stage scored near chance in the retained runs. An affine classifier on the specified parity inputs cannot represent XOR for k≥2; suitable interaction features can. This observation does not establish a general learning impossibility or exponential sample-complexity law. Failed routing variants do not identify the cause. Crossblock matching has a nontrivial conditional MAP baseline, and sparse certificate visibility differs under truncation. Preserve these source-backed observations, not the prior interpretation.
 
 A genuine successor must equalize actor observation and supervision, freeze train-only vocabulary, separate validation stopping, retain paired unseen test worlds and all trajectories/failures, and preregister practical margins and resource cost. No such current experiment is authorized here. See the exact old [startup snapshot](https://github.com/yulinl2/HAN-v0/blob/2bc80609e3a5799c3b2684e561ebbbf1c7aab26e/CLAUDE.md) for archived reasoning only.
 
@@ -64,9 +64,9 @@ Gumbel-softmax, auxiliary Hungarian matching, balancing loss, annealing, entropy
 
 - `docs/model_internals_deep_dive.md` — Verbatim samples, architecture
   details, training milestones, weight evolution, classical ML baselines
-- `docs/two_stage_training_thesis.md` — Two-stage training insight + results
-- `docs/parity_learning_complexity.md` — Theoretical complexity of parity
-  learning: SQ bounds, leap complexity, CoT, DT/RF, Fourier analysis
+- `docs/two_stage_training_thesis.md` — historical design and results, not a causal routing proof
+- `docs/parity_learning_complexity.md` — historical literature and hypotheses;
+  no transfer of SQ/representation bounds to an empirical sample requirement
 - [Accuracy and work, 2026-12-22](docs/accuracy_and_work.md) — budget comparisons,
   retained history vs. top-level seed fields, and what counts as learned structure
 - [Report writing, 2026-04-09](docs/meta_han_demo_story.md) — two “Timed out”
@@ -89,8 +89,7 @@ Gumbel-softmax, auxiliary Hungarian matching, balancing loss, annealing, entropy
   insights are added, update the project README to point to them.
 - **Keep math/theory insights documented and curated** — new theoretical
   results, complexity bounds, or connections to established literature
-  should be added to `docs/parity_learning_complexity.md` (or a new
-  doc if the topic is distinct). Keep these curated, not just appended.
+  must retain their stated assumptions and admission status. Do not promote archival conjectures or new experiments without independent evidence; keep historical material source-pinned.
 - **Keep CLAUDE.md updated** — when the user establishes new standing
   guidelines, conventions, or ongoing requirements, add them here so
   future sessions inherit them.

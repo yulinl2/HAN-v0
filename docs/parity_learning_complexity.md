@@ -1,5 +1,7 @@
 # Complexity of Learning Parity: Theory Behind the HAN Benchmark
 
+> **Archived interpretation after accepted #31 (2026-12-26):** The April literature mapping below is historical. In particular, SQ lower bounds require their stated query-model assumptions; a deterministic parity tree's depth/leaves are representational complexity, not a necessary training-sample count. An affine classifier on raw parity inputs differs from a learner using interaction features. The archived 1k/50k grid contrast does not establish exponential efficiency, a general smooth-optimization impossibility or architecture causality. The earlier headings and claimed theorem are retained as historical assertions, not admitted results. See the [source-pinned actor/channel audit](evidence/2026-12-25-actor-channel/audit.md) and [current interpretation](../reports/BENCHMARK_REPORT.md#current-interpretation-and-next-decision).
+
 **Date:** 2026-04-10
 **Context:** Theoretical grounding for the experimental results in the HAN
 separation benchmark.
