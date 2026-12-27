@@ -40,6 +40,10 @@ import argparse
 import json
 from pathlib import Path
 
+from ..research_scope import require_historical_cli
+if __name__ == "__main__":
+    require_historical_cli()
+
 import torch
 from torch.utils.data import DataLoader
 
@@ -156,6 +160,7 @@ def run_evaluation(
 
 
 def main():
+    require_historical_cli()
     parser = argparse.ArgumentParser(description="Evaluate a trained model")
     parser.add_argument("--model", type=str, required=True)
     parser.add_argument("--checkpoint", type=str, required=True)

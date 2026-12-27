@@ -2,7 +2,7 @@
 
 ## Overview
 
-YAML configuration files for each task family, defining generator parameters, split designs, model hyperparameters, and training settings.
+Historical YAML configurations for the six task design families. Positive/negative labels are design labels only, not architecture-effect or impossibility evidence. No current dispatch derives from these configs; see the [accepted correction](../reports/BENCHMARK_REPORT.md#current-interpretation-and-next-decision).
 
 ## Files
 

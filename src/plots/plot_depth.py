@@ -25,6 +25,10 @@ This module produces two types of plots:
 
 from __future__ import annotations
 
+from ..research_scope import require_historical_cli
+if __name__ == "__main__":
+    require_historical_cli()
+
 import argparse
 import json
 from pathlib import Path
@@ -149,7 +153,7 @@ def main():
                 all_results[model_dir.name] = json.load(f)
 
     if all_results:
-        plot_accuracy_vs_depth(all_results, args.output, args.title)
+        plot_accuracy_vs_depth(all_results, args.output, "Historical proxy: "+args.title)
 
 
 if __name__ == "__main__":

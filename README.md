@@ -94,26 +94,14 @@ in the HME literature 30 years ago. Full survey in
 | 5 | Cross-Block Random Matching | Negative design label | Hidden pairing; nontrivial conditional MAP |
 | 6 | Global Pseudohash Control | Negative design label | Global mixing; exact recurrence baseline |
 
-## Quick Start
+## Current scope and engineering use
 
 ```bash
-pip install -r requirements.txt
-
-# Run full benchmark (6 tasks × 4 models × 3 seeds, ~2h on CPU)
-python scripts/run_full_benchmark.py
-
-# Run two-stage experiment (pre-train + freeze + route)
-python scripts/run_two_stage_experiment.py
-
-# Run classical ML baselines (DT/RF/LogReg on all tasks)
-python scripts/run_rf_experiment.py
-
-# Generate analysis plots from results
-python scripts/generate_analysis.py
-
-# Run tests
-pytest tests/
+python -m src.research_scope --status   # no research launch
+pytest tests/                        # local engineering checks
 ```
+
+The archived runners require an explicit `--historical-reproduction /absolute/existing/output-dir` outside this checkout. This does not confer current scientific admission and does not modify the archived source results. See [historical reproduction commands](scripts/README.md). Default launches fail closed until a separately reviewed matched-information protocol exists.
 
 ## Models
 
@@ -122,7 +110,7 @@ pytest tests/
 - **Oracle-HTN**: LocalAgent per segment + GlobalAggregator, given ground-truth
   boundaries and task-specific extra channels. An oracle configuration, not an architecture-independent upper bound.
 - **Learned-HTN**: Same architecture but must discover segments via
-  Gumbel-softmax routing. The critical test (currently fails).
+  Gumbel-softmax routing. Archived attempts did not isolate the mechanism.
 
 ## Documentation
 
@@ -132,7 +120,7 @@ pytest tests/
 | [`docs/model_internals_deep_dive.md`](docs/model_internals_deep_dive.md) | Verbatim samples, architectures, training milestones, weight evolution, classical ML baselines |
 | [`docs/two_stage_training_thesis.md`](docs/two_stage_training_thesis.md) | Two-stage training insight + experimental results |
 | [`docs/parity_learning_complexity.md`](docs/parity_learning_complexity.md) | Theoretical complexity of parity learning (SQ bounds, leap complexity, CoT, DT/RF) |
-| [`docs/meta_han_demo_story.md`](docs/meta_han_demo_story.md) | How report writing itself demonstrated the HAN thesis |
+| [`docs/meta_han_demo_story.md`](docs/meta_han_demo_story.md) | Historical report-writing anecdote, not causal HAN evidence |
 | [`CLAUDE.md`](CLAUDE.md) | Developer context for AI-assisted sessions |
 
 ## Project Structure
@@ -145,7 +133,7 @@ src/
   metrics/        # Accuracy and routing metrics
   plots/          # Visualization utilities
 scripts/
-  run_full_benchmark.py      # Main: 6 tasks × 4 models × 3 seeds
+  run_full_benchmark.py      # Archived: 6 tasks × 4 models × 3 seeds
   run_two_stage_experiment.py # Two-stage Learned-HTN experiment
   run_rf_experiment.py        # Classical ML baselines (DT/RF/LogReg)
   generate_analysis.py        # Plots + significance tests
@@ -155,7 +143,7 @@ configs/          # YAML configs
 tests/            # pytest suite
 ```
 
-## Evaluation Protocol
+## Historical evaluation protocol (not untouched heldout inference)
 
 - **Splits:** IID, length extrapolation, noise extrapolation, structure extrapolation
 - **Seeds:** 42, 1042, 2042 (95% CI via t-distribution, df=2)

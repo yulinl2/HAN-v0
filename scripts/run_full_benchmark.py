@@ -19,6 +19,9 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+from src.research_scope import require_historical_cli, ARCHIVE_LABEL, CORRECTION
+if __name__ == "__main__":
+    require_historical_cli()
 import numpy as np
 
 
@@ -297,6 +300,7 @@ def aggregate_seeds(runs):
 
 
 def main():
+    require_historical_cli()
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--n-seeds", type=int, default=3)
@@ -376,6 +380,7 @@ def main():
         results[task]["models"][model] = aggregate_seeds(runs)
 
     results["_metadata"] = {
+        "research_scope": "historical_reproduction", "correction_commit": CORRECTION, "interpretation": ARCHIVE_LABEL,
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "elapsed_seconds": round(total, 1),
         "n_train": N_TRAIN, "n_test": N_TEST, "n_epochs": N_EPOCHS,

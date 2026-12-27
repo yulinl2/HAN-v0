@@ -9,12 +9,12 @@ not the same as compute, latency or training cost. The runner reports the maximu
 seed; current results report the mean across completed seeds. Neither is an
 independent held-out estimate.
 
-For positive-case tasks (where local summaries provably suffice),
+For design-positive tasks (selected as candidates for supplied summaries),
 the benchmark hypothesizes a hierarchical advantage at matched parameter
 budgets, because the hierarchical bottleneck concentrates capacity on the
 relevant local-to-global pathway.
 
-For negative-control tasks (where local summaries are insufficient),
+For design-negative tasks (historical design hypothesis, not impossibility),
 hierarchical models should show *no* Pareto advantage, because the
 bottleneck discards the globally entangled information needed for
 the target.
@@ -33,6 +33,10 @@ Two plot variants are provided:
 """
 
 from __future__ import annotations
+
+from ..research_scope import require_historical_cli
+if __name__ == "__main__":
+    require_historical_cli()
 
 import argparse
 import json
@@ -217,7 +221,7 @@ def _summary_text(values):
 
 _PLOT_NOTE = ("Pooled task envelopes, descriptive only; parameters are not compute. "
               "Accuracy averages max test accuracy across completed seeds (legacy: one seed); "
-              "test-selected, not an independent held-out estimate.")
+              "test-selected, unmatched channels; not causal or current research evidence.")
 
 
 
@@ -321,8 +325,8 @@ def plot_budget_frontier_by_task_type(
     color_map = dict(zip(model_list, colors))
 
     for ax, subset, panel_title in [
-        (ax_pos, positive_results, "Positive Cases (local summaries suffice)"),
-        (ax_neg, negative_results, "Negative Controls (global entanglement)"),
+        (ax_pos, positive_results, "Design-positive tasks"),
+        (ax_neg, negative_results, "Design-negative tasks"),
     ]:
         model_points: dict[str, list[tuple[int, float]]] = {}
         for task_name, task_data in subset.items():
@@ -403,7 +407,7 @@ def main():
     # Validate both views before the first PNG can be written.
     _prepare_results(results)
 
-    plot_budget_frontier(results, args.output, args.title)
+    plot_budget_frontier(results, args.output, "Historical proxy: "+args.title)
     plot_budget_frontier_by_task_type(results, args.output_by_type)
 
 

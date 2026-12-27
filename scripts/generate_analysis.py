@@ -19,6 +19,11 @@ import json
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from src.research_scope import require_historical_cli, ROOT, ARCHIVE_LABEL
+if __name__ == "__main__":
+    require_historical_cli()
+
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -114,6 +119,11 @@ def _available_models(results):
 
 
 # ─── Figure 1: Fixed-Budget Accuracy Comparison (with CI) ─────────────
+def _save_archival(fig, path, **kwargs):
+    fig.text(0.5, -0.035, ARCHIVE_LABEL, ha="center", fontsize=8, wrap=True)
+    fig.savefig(path, **kwargs)
+
+
 def fig1_accuracy_overview(results, outdir):
     tasks = _available_tasks(results)
     models = _available_models(results)
@@ -164,7 +174,7 @@ def fig1_accuracy_overview(results, outdir):
                  f"{n_seeds} seeds)")
     ax.legend(loc="upper right", ncol=3, framealpha=0.9)
     fig.tight_layout()
-    fig.savefig(outdir / "fig1_accuracy_overview.png", bbox_inches="tight")
+    _save_archival(fig, outdir / "fig1_accuracy_overview.png", bbox_inches="tight")
     plt.close(fig)
     print("  Saved fig1_accuracy_overview.png")
 
@@ -217,7 +227,7 @@ def fig2_training_curves(results, outdir):
                loc="lower center", ncol=4, fontsize=7, bbox_to_anchor=(0.5, -0.03))
     fig.suptitle("Fig 2: Training & Test Accuracy (solid=train, dashed=test)", fontsize=12, y=1.01)
     fig.tight_layout()
-    fig.savefig(outdir / "fig2_training_curves.png", bbox_inches="tight")
+    _save_archival(fig, outdir / "fig2_training_curves.png", bbox_inches="tight")
     plt.close(fig)
     print("  Saved fig2_training_curves.png")
 
@@ -250,16 +260,16 @@ def fig3_separation_diagnostic(results, outdir):
         pos_means.append(np.mean(pos_accs))
         neg_means.append(np.mean(neg_accs))
 
-    ax1.bar(x - width/2, pos_means, width, label="Positive tasks (avg)",
+    ax1.bar(x - width/2, pos_means, width, label="Design-positive tasks (avg)",
             color="#55A868", edgecolor="white")
-    ax1.bar(x + width/2, neg_means, width, label="Negative controls (avg)",
+    ax1.bar(x + width/2, neg_means, width, label="Design-negative tasks (avg)",
             color="#C44E52", edgecolor="white")
     ax1.axhline(0.5, color="gray", linestyle="--", linewidth=0.8, alpha=0.5)
     ax1.set_xticks(x)
     ax1.set_xticklabels([MODEL_DISPLAY.get(m, m) for m in models], rotation=15)
     ax1.set_ylabel("Mean Best Test Accuracy")
     ax1.set_ylim(0, 1.1)
-    ax1.set_title("Positive vs Negative Task Performance")
+    ax1.set_title("Design-positive vs design-negative scores")
     ax1.legend()
 
     for i, (p, n) in enumerate(zip(pos_means, neg_means)):
@@ -274,16 +284,16 @@ def fig3_separation_diagnostic(results, outdir):
     ax2.set_xticks(x)
     ax2.set_xticklabels([MODEL_DISPLAY.get(m, m) for m in models], rotation=15)
     ax2.set_ylabel("Separation Gap (positive − negative)")
-    ax2.set_title("Hierarchical Separation Signal")
+    ax2.set_title("Descriptive contrast — channels unmatched")
 
     for i, g in enumerate(gaps):
         ax2.text(i, g + 0.01 * (1 if g >= 0 else -1), f"{g:+.2f}",
                  ha="center", fontsize=9, fontweight="bold")
 
-    fig.suptitle("Fig 3: Scientific Separation — Does hierarchy help on positive but not negative tasks?",
+    fig.suptitle("Fig 3: Historical score contrast — not causal hierarchy evidence",
                  fontsize=11, y=1.02)
     fig.tight_layout()
-    fig.savefig(outdir / "fig3_separation_diagnostic.png", bbox_inches="tight")
+    _save_archival(fig, outdir / "fig3_separation_diagnostic.png", bbox_inches="tight")
     plt.close(fig)
     print("  Saved fig3_separation_diagnostic.png")
 
@@ -345,7 +355,7 @@ def fig4_pareto_frontier(results, outdir):
     fig.suptitle("Fig 4: Pareto Frontier — Accuracy vs Cost Vector Components\n"
                  "(small dots = per-task, large = average across tasks)", fontsize=11, y=1.02)
     fig.tight_layout()
-    fig.savefig(outdir / "fig4_pareto_frontier.png", bbox_inches="tight")
+    _save_archival(fig, outdir / "fig4_pareto_frontier.png", bbox_inches="tight")
     plt.close(fig)
     print("  Saved fig4_pareto_frontier.png")
 
@@ -389,7 +399,7 @@ def fig5_convergence_speed(results, outdir):
     ax.set_title("Fig 5: Convergence Speed — Epochs to Reach Accuracy Thresholds")
     ax.legend()
     fig.tight_layout()
-    fig.savefig(outdir / "fig5_convergence_speed.png", bbox_inches="tight")
+    _save_archival(fig, outdir / "fig5_convergence_speed.png", bbox_inches="tight")
     plt.close(fig)
     print("  Saved fig5_convergence_speed.png")
 
@@ -427,7 +437,7 @@ def fig6_loss_landscape(results, outdir):
     ax.set_title("Fig 6: Train vs Test Loss — Overfitting Diagnostic")
     ax.legend()
     fig.tight_layout()
-    fig.savefig(outdir / "fig6_loss_landscape.png", bbox_inches="tight")
+    _save_archival(fig, outdir / "fig6_loss_landscape.png", bbox_inches="tight")
     plt.close(fig)
     print("  Saved fig6_loss_landscape.png")
 
@@ -440,7 +450,9 @@ def significance_report(results, outdir):
 
     lines = []
     lines.append("=" * 80)
-    lines.append("STATISTICAL SIGNIFICANCE REPORT")
+    lines.append("HISTORICAL NUMERICAL REPORT — DESCRIPTIVE ONLY")
+    lines.append(ARCHIVE_LABEL)
+    lines.append("Legacy p-values/CIs condition on test-selected, unmatched channel scores; not confirmatory evidence, equivalence, or causal inference.")
     lines.append("=" * 80)
 
     meta = results.get("_metadata", {})
@@ -500,7 +512,7 @@ def significance_report(results, outdir):
         )
 
     # Summary: separation signal
-    lines.append("\n\n--- SEPARATION SUMMARY ---")
+    lines.append("\n\n--- HISTORICAL DESCRIPTIVE SUMMARY; NOT CAUSAL OR CURRENT DISPATCH ---")
     for model in models:
         pos_accs = [_get_acc(results, t, model) for t in tasks if TASK_TYPE.get(t) == "positive"]
         neg_accs = [_get_acc(results, t, model) for t in tasks if TASK_TYPE.get(t) == "negative"]
@@ -609,7 +621,7 @@ def fig7_threshold_frontier(results, outdir):
     fig.suptitle("Fig 7: Same-Performance Minimum Budget — Resources Required per Accuracy Level\n"
                  "(positive tasks only)", fontsize=11, y=1.02)
     fig.tight_layout()
-    fig.savefig(outdir / "fig7_threshold_frontier.png", bbox_inches="tight")
+    _save_archival(fig, outdir / "fig7_threshold_frontier.png", bbox_inches="tight")
     plt.close(fig)
     print("  Saved fig7_threshold_frontier.png")
 
@@ -657,16 +669,19 @@ def fig8_flops_pareto(results, outdir):
     ax.set_title("Fig 8: FLOPs-Adjusted Pareto Frontier")
     ax.legend()
     fig.tight_layout()
-    fig.savefig(outdir / "fig8_flops_pareto.png", bbox_inches="tight")
+    _save_archival(fig, outdir / "fig8_flops_pareto.png", bbox_inches="tight")
     plt.close(fig)
     print("  Saved fig8_flops_pareto.png")
 
 
 def main():
+    require_historical_cli()
     # Try latest.json first, then fall back to experiment_results.json
     candidates = [
         Path("reports/results/latest.json"),
         Path("reports/experiment_results.json"),
+        ROOT / "reports/results/latest.json",
+        ROOT / "reports/experiment_results.json",
     ]
     # Also accept command-line argument
     if len(sys.argv) > 1:
@@ -679,10 +694,11 @@ def main():
             break
 
     if results_path is None:
-        print("ERROR: No results file found. Run experiments first.")
+        print("ERROR: No historical result file found; no experiment launched.")
         sys.exit(1)
 
-    print(f"Loading results from {results_path}")
+    print(ARCHIVE_LABEL)
+    print(f"Loading historical results from {results_path}")
     results = load_results(str(results_path))
 
     outdir = Path("reports/plots")

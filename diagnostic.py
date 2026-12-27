@@ -1,4 +1,6 @@
-"""Diagnostic script for Learned-HTN on tree_parity."""
+"""Historical diagnostic reproduction; not current research dispatch."""
+from src.research_scope import require_historical_cli
+require_historical_cli()
 import os
 os.environ["TQDM_DISABLE"] = "1"
 os.environ["TRAIN_NUM_WORKERS"] = "0"

@@ -1,5 +1,7 @@
 # HAN Benchmark: Model Internals Deep Dive
 
+> **Archived interpretation after accepted #31 (2026-12-26):** Preserve the April observations below; their claims of exponential data efficiency, structural/gradient impossibility or causal routing superiority are not current scientific conclusions. See [source-pinned actor/channel audit](evidence/2026-12-25-actor-channel/audit.md) and [current interpretation](../reports/BENCHMARK_REPORT.md#current-interpretation-and-next-decision).
+
 **Date:** 2026-04-10
 **Task:** tree_parity (4 blocks × 8 tokens, 3 relevant per block, XOR-tree aggregation)
 **Data:** 1000 train / 200 test examples, seed=42
