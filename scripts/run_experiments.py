@@ -7,7 +7,7 @@ results in reports/experiment_results.json for analysis.
 Supports three scale presets:
 - small:  500 train / 100 test / 30 epochs   (quick validation, ~5 min)
 - medium: 2000 train / 500 test / 80 epochs  (clear signal, ~30 min)
-- full:   5000 train / 1000 test / 100 epochs (publication-quality separations)
+- full:   5000 train / 1000 test / 100 epochs (historical replay scale)
 
 Features:
 - Multi-seed runs for statistical significance (default: 3 seeds).
@@ -27,6 +27,9 @@ from pathlib import Path
 
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
+from src.research_scope import require_historical_cli, ARCHIVE_LABEL, CORRECTION
+if __name__ == "__main__":
+    require_historical_cli()
 
 import numpy as np
 
@@ -44,12 +47,12 @@ SCALE_PRESETS = {
     "medium": {
         "n_train": 2000, "n_test": 500, "n_epochs": 80,
         "batch_size": 64, "lr": 1e-3,
-        "note": "Clear signal for separation detection.",
+        "note": "Historical measurement control.",
     },
     "full": {
         "n_train": 5000, "n_test": 1000, "n_epochs": 100,
         "batch_size": 64, "lr": 5e-4,
-        "note": "Publication-quality. Expect clear separations.",
+        "note": "Historical reproduction only; no causal separation claim.",
     },
 }
 
@@ -493,6 +496,7 @@ def _aggregate_seeds(seed_results):
 
 
 def main():
+    require_historical_cli()
     parser = argparse.ArgumentParser(
         description="HAN Separation Benchmark — parallel experiment runner",
     )
@@ -662,6 +666,7 @@ def main():
 
     # Metadata
     results_by_task["_metadata"] = {
+        "research_scope": "historical_reproduction", "correction_commit": CORRECTION, "interpretation": ARCHIVE_LABEL,
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "elapsed_seconds": round(total_elapsed, 1),
         "scale": args.scale,

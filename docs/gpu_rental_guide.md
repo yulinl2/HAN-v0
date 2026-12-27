@@ -1,5 +1,7 @@
 # GPU Rental Guide for HAN Separation Benchmark
 
+> **Archived after accepted #31 (2026-12-26):** This April guidance is historical, not a current provider recommendation or authorization to rent compute. No research launch is active. Old example commands now fail closed; see [current scope](../README.md#current-scope-and-engineering-use) and [explicit archival controls](../scripts/README.md). Do not rent or scale the invalid unmatched protocol.
+
 **Last updated:** April 2026
 
 This guide covers how to rent cloud GPUs to run the HAN benchmark suite

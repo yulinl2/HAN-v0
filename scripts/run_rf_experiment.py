@@ -1,20 +1,6 @@
 #!/usr/bin/env python3
-"""Classical ML baselines on all 6 benchmark tasks.
-
-Key findings:
-1. Decomposition provides exponential data efficiency — even for decision trees.
-   DT(4 block parities) = 1.000 with 1k examples.
-   DT(12 R-bits) needs 50k examples to reach 1.000.
-   DT(raw tokens) fails entirely.
-
-2. Logistic regression (smooth optimization) fails at ALL feature levels,
-   even with pre-computed block parities. XOR is unlearnable by linear models.
-
-3. The thesis is strengthened: hierarchy/decomposition is essential, and
-   gradient-based routing to *discover* the decomposition is the hard part.
-
-Usage:
-    python scripts/run_rf_experiment.py
+"""Historical classical ML controls. Different features are different observation channels;
+no general exponential scaling or architecture/optimization impossibility follows.
 """
 
 import json
@@ -23,6 +9,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+from src.research_scope import require_historical_cli, ARCHIVE_LABEL, CORRECTION
+if __name__ == "__main__":
+    require_historical_cli()
 
 import numpy as np
 from sklearn.tree import DecisionTreeClassifier
@@ -240,6 +229,7 @@ def run_all_tasks_raw():
 # ---------------------------------------------------------------------------
 
 def main():
+    require_historical_cli()
     print("=" * 70)
     print("  Classical ML Baselines on HAN Benchmark")
     print("=" * 70)
@@ -247,31 +237,15 @@ def main():
     decomp_results = run_tree_parity_decomposition()
     raw_results = run_all_tasks_raw()
 
-    # Summary
-    print("\n" + "=" * 70)
-    print("  KEY FINDING: Decomposition provides exponential data efficiency")
-    print("=" * 70)
-    print("""
-  With 4 pre-computed block parities (the decomposition Oracle-HTN has):
-    → DT achieves 1.000 with just 1000 examples
-
-  Without decomposition, using just the 12 relevant bits:
-    → DT needs ~50,000 examples to reach 1.000 (50x more data)
-    → With noise features (32 bits), DT fails even at 50k
-
-  Logistic regression (smooth optimization) fails at ALL feature levels:
-    → Even with 4 pre-computed parities, LogReg ≈ 0.50 (XOR is unlearnable)
-    → This is exactly why transformers fail: same smooth optimization
-
-  Implication: Hierarchy doesn't just help — it provides EXPONENTIAL
-  savings. And discovering the decomposition end-to-end via gradients
-  remains the fundamental open problem.
-""")
+    print("\n"+ARCHIVE_LABEL)
+    print("Supplied parity features, raw features, and linear models are different feature/model channels.")
+    print("This reproduction does not identify exponential data efficiency, universal hierarchy advantage, or a transformer impossibility.")
 
     # Save results
     out_dir = Path("reports/results")
     out_dir.mkdir(parents=True, exist_ok=True)
     combined = {
+        "_research_scope": {"mode": "historical_reproduction", "correction_commit": CORRECTION, "interpretation": ARCHIVE_LABEL},
         "decomposition_scaling": {str(k): v for k, v in decomp_results.items()},
         "all_tasks_raw": raw_results,
     }

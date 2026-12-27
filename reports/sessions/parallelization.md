@@ -1,5 +1,7 @@
 # Session Report: Benchmark Parallelization & Medium-Scale Experiment
 
+> **Historical engineering record only:** The old launch commands and timing estimates below describe April's archived protocol, not current research dispatch. After accepted #31, use the [shared scope and explicit archival commands](../../scripts/README.md); no automatic rerun or scale-up.
+
 **Date:** 2026-04-08  
 **Branch:** `claude/optimize-benchmark-parallelization-Z3BQC`  
 **Environment:** 4 CPUs, 16 GB RAM, Linux, PyTorch 2.11, CPU-only  

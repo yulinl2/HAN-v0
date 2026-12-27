@@ -57,6 +57,10 @@ import time
 from pathlib import Path
 from typing import Any
 
+from ..research_scope import require_historical_cli
+if __name__ == "__main__":
+    require_historical_cli()
+
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
@@ -415,6 +419,7 @@ def train(
 
 
 def main():
+    require_historical_cli()
     parser = argparse.ArgumentParser(description="Train a benchmark model")
     parser.add_argument("--model", type=str, required=True,
                         choices=["flat_transformer", "flat_intermediate", "htn_oracle", "htn_learned"])

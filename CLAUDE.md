@@ -1,11 +1,10 @@
 # CLAUDE.md — HAN Separation Benchmark
 
-## What This Project Is
+## Current research admission (accepted 2026-12-26 correction)
 
-A scientific benchmark testing **when hierarchical agentic networks (HAN) help
-and when they don't**. The thesis: hierarchy helps only on tasks with
-*sufficient, locally verifiable, compositional summaries* — and must show gains
-on positive tasks AND no gains on negative controls.
+This is an archived train-time synthetic HTN proxy, not a causal demonstration of real HAN. [Accepted #31](https://github.com/yulinl2/HAN-v0/pull/31), [actor/channel audit](docs/evidence/2026-12-25-actor-channel/audit.md), and [current interpretation](reports/BENCHMARK_REPORT.md#current-interpretation-and-next-decision) supersede earlier architecture, routing, exponential-data and negative-control claims.
+
+The shared `python -m src.research_scope --status` reader verifies the accepted source and reports zero active research launches. The old benchmark implementation is retained solely as explicit historical reproduction. No automatic GPU rental, scale-up, training or new experiment follows from archived results.
 
 ## Project Structure
 
@@ -18,76 +17,33 @@ src/
   metrics/        # accuracy, routing metrics
   plots/          # visualization utilities
 scripts/
-  run_full_benchmark.py      # Main: 6 tasks × 4 models × 3 seeds = 72 runs
-  run_experiments.py          # Flexible single-task/model runner
+  run_full_benchmark.py      # Archived runner: 6 tasks × 4 models × 3 seeds
+  run_experiments.py          # Historical single-task/model runner
   run_two_stage_experiment.py # Two-stage Learned-HTN experiment
   generate_analysis.py        # Plots + significance tests from results JSON
 docs/             # Research docs, theses, deep dives
 reports/          # Benchmark results (JSON) + plots + reports
 configs/          # YAML configs
-tests/            # pytest suite (7 test files)
+tests/            # engineering regression suite
 ```
 
-## Key Commands
+## Current and historical commands
 
 ```bash
-# Run full benchmark (CPU, ~2h with early stopping)
-python scripts/run_full_benchmark.py
+# Current scope, no experiments
+python -m src.research_scope --status
 
-# Run two-stage experiment
-python scripts/run_two_stage_experiment.py
-
-# Generate analysis plots from results
-python scripts/generate_analysis.py
-
-# Run tests
+# Engineering tests (not new research)
 pytest tests/
 ```
 
-## Architecture Quick Reference
+Archived commands require `--historical-reproduction /absolute/existing/output-dir` outside the checkout; see [scripts](scripts/README.md). Default launchers fail before generating data or training. Results are not current causal evidence even when reproduced.
 
-- **Flat Transformer**: Encoder-only, [CLS] pooling, no hierarchy. Null hypothesis.
-- **Flat Intermediate**: Same + auxiliary intermediate prediction heads.
-- **Oracle-HTN**: Shared LocalAgent per segment + GlobalAggregator. Gets ground-truth
-  segment boundaries. Upper bound.
-- **Learned-HTN**: Same architecture but must discover segments via Gumbel-softmax
-  routing. The critical test — currently fails (degenerates to flat model).
+## Historical observations and unresolved successor
 
-## Current Status and Key Findings
+The retained tree-parity comparisons measure unequal supplied boundaries, feature visibility, supervision and test-selected outcomes, not causal hierarchy. Oracle scored 1.000; flat/learned/two-stage scored near chance in the retained runs. An affine classifier on the specified parity inputs cannot represent XOR for k≥2; suitable interaction features can. This observation does not establish a general learning impossibility or exponential sample-complexity law. Failed routing variants do not identify the cause. Crossblock matching has a nontrivial conditional MAP baseline, and sparse certificate visibility differs under truncation. Preserve these source-backed observations, not the prior interpretation.
 
-### Benchmark Results (tree_parity)
-
-| Model | Accuracy | Status |
-|---|---|---|
-| Oracle-HTN | 1.000 | Perfect — hierarchy works when given boundaries |
-| Flat Transformer | 0.515 | Chance — can't solve compositional XOR |
-| Learned-HTN | 0.515 | Chance — routing never learned |
-| Two-Stage Learned | 0.515 | Chance — even pre-trained agent + learned router fails |
-
-### Key Insight: The Routing Problem
-
-End-to-end Learned-HTN degenerates to a flat transformer because
-Gumbel-softmax routing cannot discover discrete partitions via gradient
-descent. The two-stage experiment (pre-train LocalAgent to 1.000 on isolated
-blocks, then freeze and train router) confirms routing is the fundamental
-bottleneck — not agent capability.
-
-### Classical ML Baselines (Decision Trees vs Gradient Models)
-
-Decision trees with pre-computed block parities solve tree_parity perfectly
-(1.000) with just 1k examples. Without decomposition (12 raw R-bits), DT
-needs 50k examples. With noise (32 data bits), DT needs 50k+. Logistic
-regression fails at ALL feature levels — even with 4 pre-computed parities
-(~0.50). This proves: (1) decomposition provides exponential data efficiency,
-(2) smooth optimization (LogReg, transformers) cannot learn XOR regardless of
-features. See `scripts/run_rf_experiment.py`.
-
-### Positive vs Negative Controls
-
-Positive tasks (oracle should beat flat): tree_parity, segmented_addition,
-tree_formula, sparse_certificate.
-
-Negative controls (oracle should NOT beat flat): crossblock_match, global_hash.
+A genuine successor must equalize actor observation and supervision, freeze train-only vocabulary, separate validation stopping, retain paired unseen test worlds and all trajectories/failures, and preregister practical margins and resource cost. No such current experiment is authorized here. See the exact old [startup snapshot](https://github.com/yulinl2/HAN-v0/blob/2bc80609e3a5799c3b2684e561ebbbf1c7aab26e/CLAUDE.md) for archived reasoning only.
 
 ## Important Technical Details
 
@@ -100,40 +56,22 @@ Negative controls (oracle should NOT beat flat): crossblock_match, global_hash.
 - **Load balance loss**: Switch Transformer-style, weight 0.1.
 - **Early stopping**: Patience 10, min delta 0.005.
 
-## What's Been Tried on Learned-HTN (All Failed)
+## Historical method notes
 
-1. Added auxiliary loss with Hungarian matching
-2. Added load-balance loss (Switch Transformer style)
-3. Temperature annealing for Gumbel-softmax
-4. Removed entropy regularization (caused mode collapse)
-5. Two-stage training (pre-train agent, freeze, train router)
-6. Classical ML baselines (DT/RF solve with decomposition, fail without)
-
-All gradient-based approaches produce ~0.52 accuracy (chance). Decision
-trees solve it with decomposition (4 parities) but need 50× more data
-without. Logistic regression fails at all feature levels (XOR ∉ linear).
-
-## Open Research Directions
-
-1. **Extrapolation splits**: Longer sequences, more noise, deeper trees
-2. **Alternative routing**: RL-based, evolutionary, program search
-3. **GPU scale-up**: Current results are CPU-only, small models.
-   See `docs/gpu_rental_guide.md` for rental options.
-4. **Connection to LLMs**: Real HAN works because LLMs bring structural
-   knowledge from pre-training — they don't learn routing end-to-end.
+Gumbel-softmax, auxiliary Hungarian matching, balancing loss, annealing, entropy changes, two-stage training and feature-level baselines are preserved attempts, not proof of an optimization impossibility. The historical protocol used train+test vocabulary and test-selected stopping, as documented by the accepted audit. Do not relaunch these to assert a new causal result.
 
 ## Key Documentation
 
 - `docs/model_internals_deep_dive.md` — Verbatim samples, architecture
   details, training milestones, weight evolution, classical ML baselines
-- `docs/two_stage_training_thesis.md` — Two-stage training insight + results
-- `docs/parity_learning_complexity.md` — Theoretical complexity of parity
-  learning: SQ bounds, leap complexity, CoT, DT/RF, Fourier analysis
+- `docs/two_stage_training_thesis.md` — historical design and results, not a causal routing proof
+- `docs/parity_learning_complexity.md` — historical literature and hypotheses;
+  no transfer of SQ/representation bounds to an empirical sample requirement
 - [Accuracy and work, 2026-12-22](docs/accuracy_and_work.md) — budget comparisons,
   retained history vs. top-level seed fields, and what counts as learned structure
 - [Report writing, 2026-04-09](docs/meta_han_demo_story.md) — two “Timed out”
   attempts and one hierarchical completion
-- `reports/BENCHMARK_REPORT.md` — Full scientific report with plots
+- `reports/BENCHMARK_REPORT.md` — Historical report + accepted current interpretation
 
 ## Code Conventions
 
@@ -151,8 +89,7 @@ without. Logistic regression fails at all feature levels (XOR ∉ linear).
   insights are added, update the project README to point to them.
 - **Keep math/theory insights documented and curated** — new theoretical
   results, complexity bounds, or connections to established literature
-  should be added to `docs/parity_learning_complexity.md` (or a new
-  doc if the topic is distinct). Keep these curated, not just appended.
+  must retain their stated assumptions and admission status. Do not promote archival conjectures or new experiments without independent evidence; keep historical material source-pinned.
 - **Keep CLAUDE.md updated** — when the user establishes new standing
   guidelines, conventions, or ongoing requirements, add them here so
   future sessions inherit them.

@@ -8,9 +8,8 @@ gap between Learned-HTN (0.52) and Oracle-HTN (1.00).
 Stage 1: Pre-train LocalAgent on single-block parity classification.
 Stage 2: Freeze LocalAgent, train segmenter + aggregator on full inputs.
 
-This validates the two-stage training thesis: hierarchy is learnable
-when base capabilities are pre-trained first, matching how LLMs work
-in practice (pre-trained models + test-time orchestration).
+Historical unmatched-supervision proxy. No claim of causal routing difficulty,
+learnability or real test-time agent transfer follows from this comparison.
 """
 
 import os
@@ -22,6 +21,9 @@ os.environ.setdefault("OMP_NUM_THREADS", "2")
 os.environ.setdefault("TQDM_DISABLE", "1")
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+from src.research_scope import require_historical_cli, ARCHIVE_LABEL, CORRECTION
+if __name__ == "__main__":
+    require_historical_cli()
 
 import torch
 import torch.nn as nn
@@ -143,6 +145,7 @@ class TwoStageHTN(nn.Module):
 
 
 def main():
+    require_historical_cli()
     print("=" * 70)
     print("TWO-STAGE LEARNED-HTN EXPERIMENT")
     print("=" * 70)
@@ -233,7 +236,7 @@ def main():
         test_acc = test_correct / test_n
         if test_acc > best_block_acc:
             best_block_acc = test_acc
-            torch.save(local_agent.state_dict(), "/tmp/local_agent_pretrained.pt")
+            torch.save(local_agent.state_dict(), str(Path("local_agent_pretrained.pt")))
 
         if epoch % 5 == 0 or test_acc > 0.95:
             print(f"  Epoch {epoch:2d} | train_acc={train_acc:.3f} test_acc={test_acc:.3f} best={best_block_acc:.3f}")
@@ -246,7 +249,7 @@ def main():
     print(f"\n  Stage 1 complete: best block accuracy = {best_block_acc:.3f} ({stage1_time:.1f}s)")
 
     # Reload best checkpoint
-    local_agent.load_state_dict(torch.load("/tmp/local_agent_pretrained.pt", weights_only=True))
+    local_agent.load_state_dict(torch.load(str(Path("local_agent_pretrained.pt")), weights_only=True))
 
     # ────────────────────────────────────────────────────────────────
     # STAGE 2: Freeze LocalAgent, train segmenter + aggregator
@@ -402,12 +405,8 @@ def main():
     print(f"    End-to-End Learned:   0.520  (everything trained together)")
     print(f"    Flat Transformer:     0.515  (no hierarchy)")
     print()
-    if best_test_acc > 0.60:
-        print("  >>> Two-stage training HELPS — pre-trained capabilities + learned routing")
-    elif best_test_acc > 0.55:
-        print("  >>> Modest improvement — routing is still hard but agent helps")
-    else:
-        print("  >>> Routing remains the bottleneck even with competent agents")
+    print(ARCHIVE_LABEL)
+    print("These selected scores do not identify routing causally or establish an impossibility.")
 
 
 if __name__ == "__main__":

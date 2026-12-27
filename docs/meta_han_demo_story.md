@@ -1,5 +1,7 @@
 # Meta-HAN: The Report That Proved Its Own Thesis
 
+> **Archived interpretation after accepted #31 (2026-12-26):** This April report-writing anecdote is an archived observation of differently executed attempts, not a matched causal experiment or proof of the HAN thesis. The original title and narrative below are historical claims; do not use them to authorize a new research dispatch. See the [source-pinned actor/channel audit](evidence/2026-12-25-actor-channel/audit.md) and [current interpretation](../reports/BENCHMARK_REPORT.md#current-interpretation-and-next-decision).
+
 **Date:** 2026-04-09
 **Context:** While generating the comprehensive benchmark report for the HAN separation benchmark, we accidentally ran a real-world demonstration of the HAN thesis itself.
 

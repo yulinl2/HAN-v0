@@ -1,6 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
+# Shared accepted correction gate: no default research launch.
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+OUTPUT=$(python "$ROOT/src/research_scope.py" "$@")
+cd "$OUTPUT"
+export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+echo "Historical reproduction only; no causal hierarchy claim." >&2
+
 echo "============================================"
 echo "HAN Separation Benchmark - Full Run"
 echo "============================================"
@@ -58,7 +65,7 @@ for script in "${TASK_SCRIPTS[@]}"; do
     done
 
     echo ">>> Launching: ${task} (log: ${logfile})"
-    bash "$script" > "$logfile" 2>&1 &
+    bash "$ROOT/$script" --historical-reproduction "$OUTPUT" > "$logfile" 2>&1 &
     PIDS+=($!)
     LOGS+=("$logfile")
     RUNNING=$((RUNNING + 1))

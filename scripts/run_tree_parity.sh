@@ -1,6 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 
+# Shared accepted correction gate: no default research launch.
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+OUTPUT=$(python "$ROOT/src/research_scope.py" "$@")
+cd "$OUTPUT"
+export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+echo "Historical reproduction only; no causal hierarchy claim." >&2
+
 TASK="tree_parity"
 DATA_DIR="data/${TASK}"
 RESULTS_DIR="results/${TASK}"
@@ -25,7 +32,7 @@ PIDS=()
 for MODEL in flat_transformer flat_intermediate htn_oracle htn_learned; do
     (
         echo "=== Training ${MODEL} on ${TASK} ==="
-        python -m src.training.train \
+        python -m src.training.train --historical-reproduction "$OUTPUT" \
             --model ${MODEL} \
             --train-data "${DATA_DIR}/iid_train.jsonl" \
             --test-data "${DATA_DIR}/iid_test.jsonl" \
@@ -35,7 +42,7 @@ for MODEL in flat_transformer flat_intermediate htn_oracle htn_learned; do
             --lr 0.001
 
         echo "=== Evaluating ${MODEL} ==="
-        python -m src.training.evaluate \
+        python -m src.training.evaluate --historical-reproduction "$OUTPUT" \
             --model ${MODEL} \
             --checkpoint "${RESULTS_DIR}/${MODEL}/best_model.pt" \
             --data-dir "${DATA_DIR}" \
@@ -53,7 +60,7 @@ done
 (( FAIL )) && { echo "ERROR: some models failed for ${TASK}"; exit 1; }
 
 echo "=== Plotting results ==="
-python -m src.plots.plot_length --results-dir "${RESULTS_DIR}" --title "Tree Parity: Accuracy vs Length"
-python -m src.plots.plot_noise --results-dir "${RESULTS_DIR}" --title "Tree Parity: Accuracy vs Noise"
+python -m src.plots.plot_length --historical-reproduction "$OUTPUT" --results-dir "${RESULTS_DIR}" --title "Tree Parity: Accuracy vs Length"
+python -m src.plots.plot_noise --historical-reproduction "$OUTPUT" --results-dir "${RESULTS_DIR}" --title "Tree Parity: Accuracy vs Noise"
 
 echo "=== Done ==="
